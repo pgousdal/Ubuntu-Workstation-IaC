@@ -1,0 +1,10 @@
+---
+- name: Install native audio tools
+  ansible.builtin.apt:
+    name: [audacity, ardour, lmms]
+    state: present
+  become: true
+
+- name: Report optional tracker tools
+  ansible.builtin.debug:
+    msg: "Furnace, OpenMPT, FamiStudio and ChipTone use versioned local artifacts documented under files/local-apps/."

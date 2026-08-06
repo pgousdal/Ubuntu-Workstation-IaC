@@ -1,0 +1,19 @@
+---
+- name: Provision complete Ubuntu DevStation
+  hosts: all
+  gather_facts: true
+  roles:
+    - base
+    - toolchains
+    - docker
+    - developer
+    - ai
+    - gamedev
+    - graphics
+    - pixelart
+    - audio
+    - video
+    - retro
+    - embedded
+    - documentation
+    - networking

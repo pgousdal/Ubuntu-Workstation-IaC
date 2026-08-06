@@ -1,0 +1,44 @@
+---
+- name: Verify representative commands
+  ansible.builtin.shell: |
+    export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+    {{ item }} 2>&1 | head -n 1
+  args:
+    executable: /bin/bash
+  loop:
+    - git --version
+    - git lfs version
+    - gh --version
+    - rg --version
+    - uv --version
+    - ruff --version
+    - mypy --version
+    - pytest --version
+    - mise --version
+    - node --version
+    - npm --version
+    - pnpm --version
+    - docker --version
+    - docker compose version
+    - codex --version
+    - claude --version
+    - gemini --version
+    - opencode --version
+    - aider --version
+    - cmake --version
+    - clang --version
+    - avrdude -?
+    - openocd --version
+    - obs --version
+    - HandBrakeCLI --version
+    - ffmpeg -version
+    - blender --version
+    - godot --version
+  register: verify_results
+  changed_when: false
+  failed_when: false
+
+- name: Show verification
+  ansible.builtin.debug:
+    msg: "{{ item.item }} => {{ 'OK' if item.rc == 0 else 'MISSING' }}"
+  loop: "{{ verify_results.results }}"

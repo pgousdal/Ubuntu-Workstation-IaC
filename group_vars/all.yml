@@ -1,0 +1,150 @@
+---
+workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
+workstation_home: "{{ '/home/' + workstation_user }}"
+
+base_packages:
+  - git
+  - git-lfs
+  - gh
+  - ripgrep
+  - fd-find
+  - jq
+  - yq
+  - shellcheck
+  - shfmt
+  - tmux
+  - direnv
+  - build-essential
+  - tree
+  - htop
+  - btop
+  - curl
+  - wget
+  - unzip
+  - zip
+  - ca-certificates
+  - gnupg
+  - software-properties-common
+  - flatpak
+  - fzf
+  - bat
+  - eza
+  - zoxide
+  - hyperfine
+
+developer_packages:
+  - clang
+  - clangd
+  - lld
+  - cmake
+  - ninja-build
+  - gdb
+  - lldb
+  - valgrind
+  - ccache
+  - pkg-config
+  - tig
+  - sqlite3
+  - sqlitebrowser
+  - postgresql-client
+  - redis-tools
+  - imagemagick
+  - libimage-exiftool-perl
+  - pngquant
+  - ffmpeg
+
+documentation_packages:
+  - pandoc
+  - graphviz
+  - plantuml
+  - doxygen
+
+video_packages:
+  - obs-studio
+  - handbrake
+  - handbrake-cli
+  - mkvtoolnix
+  - mkvtoolnix-gui
+  - mediainfo
+
+networking_packages:
+  - wireshark
+  - nmap
+  - tcpdump
+  - mtr
+  - iperf3
+
+embedded_packages:
+  - avrdude
+  - gcc-avr
+  - avr-libc
+  - gcc-arm-none-eabi
+  - gdb-multiarch
+  - openocd
+  - dfu-util
+  - picocom
+  - minicom
+
+retro_packages:
+  - fs-uae
+  - hatari
+  - vice
+  - dosbox-x
+  - scummvm
+  - mame
+
+apt_desktop_packages:
+  - thonny
+  - spyder
+  - gimp
+  - krita
+  - inkscape
+  - grafx2
+  - tiled
+  - audacity
+  - blender
+  - ardour
+  - lmms
+
+uv_python_versions: ["3.12", "3.13"]
+uv_tools:
+  - ruff
+  - mypy
+  - pytest
+  - pre-commit
+  - basedpyright
+  - ipython
+  - aider-chat
+  - mkdocs
+  - mkdocs-material
+  - sphinx
+  - platformio
+  - esptool
+
+mise_node_version: lts
+node_cli_packages:
+  - "@openai/codex"
+  - "@google/gemini-cli"
+  - "opencode-ai"
+  - "@mermaid-js/mermaid-cli"
+  - "inkjs"
+
+docker_add_user_to_group: true
+flatpak_remote: flathub
+
+flatpak_apps:
+  - org.aseprite.Aseprite
+  - com.github.libresprite.LibreSprite
+  - com.orama_interactive.Pixelorama
+  - org.godotengine.Godot
+  - org.renpy.RenPy
+  - io.ldtk.LDtk
+  - org.godotengine.GodotSharp
+
+install_claude_code: true
+install_pinokio: true
+pinokio_deb_filename: ""
+
+dialogic_install: false
+dialogic_archive: ""
+dialogic_project_path: ""

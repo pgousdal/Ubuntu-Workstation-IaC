@@ -1,0 +1,38 @@
+---
+- name: Install Node AI CLIs
+  ansible.builtin.command:
+    argv: ["{{ node_bin }}/npm", install, --global, "{{ item }}@latest"]
+  loop: "{{ node_cli_packages }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ node_bin }}:/usr/bin:/bin"
+  changed_when: true
+
+- name: Check Claude Code
+  ansible.builtin.command: bash -lc 'command -v claude'
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: claude_check
+  changed_when: false
+  failed_when: false
+
+- name: Install Claude Code
+  ansible.builtin.shell: curl -fsSL https://claude.ai/install.sh | bash
+  args:
+    executable: /bin/bash
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  when: install_claude_code and claude_check.rc != 0
+
+- name: Report Pinokio status
+  ansible.builtin.stat:
+    path: /usr/bin/pinokio
+  register: pinokio_status
+
+- name: Explain Pinokio handling
+  ansible.builtin.debug:
+    msg: "Pinokio is {{ 'installed' if pinokio_status.stat.exists else 'not installed; provide an official local DEB' }}."

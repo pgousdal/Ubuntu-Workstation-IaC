@@ -1,0 +1,6 @@
+---
+- name: Verify complete workstation
+  hosts: all
+  gather_facts: false
+  roles:
+    - verify

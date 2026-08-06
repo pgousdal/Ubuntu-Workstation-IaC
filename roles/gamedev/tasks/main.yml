@@ -1,0 +1,18 @@
+---
+- name: Install Tiled and Blender base
+  ansible.builtin.apt:
+    name: [tiled, blender]
+    state: present
+  become: true
+
+- name: Install game development Flatpaks
+  ansible.builtin.command:
+    argv: [flatpak, install, --system, -y, "{{ flatpak_remote }}", "{{ item }}"]
+  loop:
+    - org.godotengine.Godot
+    - org.godotengine.GodotSharp
+    - org.renpy.RenPy
+    - io.ldtk.LDtk
+  become: true
+  changed_when: false
+  failed_when: false

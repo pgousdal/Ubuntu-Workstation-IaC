@@ -1,0 +1,13 @@
+*.deb
+*.AppImage
+*.zip
+*.tar.gz
+*.tar.xz
+.env
+*.log
+.pytest_cache/
+__pycache__/
+files/local-apps/*
+!files/local-apps/README.md
+files/godot-addons/*
+!files/godot-addons/README.md

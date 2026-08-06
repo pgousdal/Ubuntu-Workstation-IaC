@@ -1,0 +1,7 @@
+---
+- name: Install embedded packages
+  ansible.builtin.apt:
+    name: "{{ embedded_packages }}"
+    state: present
+    update_cache: true
+  become: true

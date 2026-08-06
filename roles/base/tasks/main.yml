@@ -1,0 +1,31 @@
+---
+- name: Assert Ubuntu
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == "Ubuntu"
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+  become: true
+
+- name: Create fd link
+  ansible.builtin.file:
+    src: /usr/bin/fdfind
+    dest: /usr/local/bin/fd
+    state: link
+  become: true
+
+- name: Configure Git LFS
+  ansible.builtin.command: git lfs install --skip-repo
+  become: true
+  become_user: "{{ workstation_user }}"
+  changed_when: false
+
+- name: Add Flathub
+  ansible.builtin.command:
+    argv: [flatpak, remote-add, --if-not-exists, "{{ flatpak_remote }}", https://flathub.org/repo/flathub.flatpakrepo]
+  become: true
+  changed_when: false

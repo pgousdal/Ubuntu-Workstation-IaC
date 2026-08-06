@@ -1,0 +1,7 @@
+---
+- name: Install developer packages
+  ansible.builtin.apt:
+    name: "{{ developer_packages }}"
+    state: present
+    update_cache: true
+  become: true

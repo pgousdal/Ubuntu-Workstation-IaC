@@ -1,0 +1,100 @@
+---
+- name: Check uv
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.local/bin/uv"
+  register: uv_bin
+
+- name: Install uv
+  ansible.builtin.shell: curl -LsSf https://astral.sh/uv/install.sh | sh
+  args:
+    executable: /bin/bash
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  when: not uv_bin.stat.exists
+
+- name: Install Python versions
+  ansible.builtin.command:
+    argv: ["{{ workstation_home }}/.local/bin/uv", python, install, "{{ item }}"]
+  loop: "{{ uv_python_versions }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+
+- name: Install uv tools
+  ansible.builtin.command:
+    argv: ["{{ workstation_home }}/.local/bin/uv", tool, install, "{{ item }}"]
+  loop: "{{ uv_tools }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ workstation_home }}/.local/bin:/usr/bin:/bin"
+  register: uv_tool
+  changed_when: "'Installed' in uv_tool.stdout or 'Updated' in uv_tool.stdout"
+  failed_when: uv_tool.rc != 0 and 'already installed' not in (uv_tool.stderr | lower)
+
+- name: Check mise
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.local/bin/mise"
+  register: mise_bin
+
+- name: Install mise
+  ansible.builtin.shell: curl https://mise.run | sh
+  args:
+    executable: /bin/bash
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  when: not mise_bin.stat.exists
+
+- name: Configure shell
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.bashrc"
+    marker: "# {mark} DEVSTATION IAC"
+    block: |
+      export PATH="$HOME/.local/bin:$PATH"
+      eval "$("$HOME/.local/bin/mise" activate bash)"
+      eval "$(direnv hook bash)"
+      eval "$(zoxide init bash)"
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+
+- name: Install Node LTS
+  ansible.builtin.command:
+    argv: ["{{ workstation_home }}/.local/bin/mise", use, --global, "node@{{ mise_node_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+
+- name: Resolve Node
+  ansible.builtin.command:
+    argv: ["{{ workstation_home }}/.local/bin/mise", which, node]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  register: node_path
+  changed_when: false
+
+- name: Set Node bin
+  ansible.builtin.set_fact:
+    node_bin: "{{ node_path.stdout | dirname }}"
+
+- name: Enable pnpm
+  ansible.builtin.command:
+    argv: ["{{ node_bin }}/corepack", enable, pnpm]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ node_bin }}:/usr/bin:/bin"
+  changed_when: false

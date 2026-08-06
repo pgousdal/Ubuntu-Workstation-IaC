@@ -1,0 +1,7 @@
+services:
+  ubuntu:
+    image: ubuntu:24.04
+    command: sleep infinity
+  debian:
+    image: debian:13
+    command: sleep infinity

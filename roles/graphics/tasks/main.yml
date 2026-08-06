@@ -1,0 +1,6 @@
+---
+- name: Install graphics applications
+  ansible.builtin.apt:
+    name: [gimp, krita, inkscape, blender, imagemagick, libimage-exiftool-perl]
+    state: present
+  become: true

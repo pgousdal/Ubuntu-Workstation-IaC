@@ -1,0 +1,7 @@
+---
+- name: Install retro packages
+  ansible.builtin.apt:
+    name: "{{ retro_packages }}"
+    state: present
+    update_cache: true
+  become: true

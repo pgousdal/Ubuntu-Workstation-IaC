@@ -1,0 +1,16 @@
+---
+- name: Provision selected workstation profile
+  hosts: all
+  gather_facts: true
+  tasks:
+    - name: Validate profile
+      ansible.builtin.assert:
+        that:
+          - selected_profile in [
+              'base', 'developer', 'ai', 'gamedev', 'graphics', 'pixelart',
+              'audio', 'video', 'retro', 'embedded', 'documentation',
+              'networking', 'docker'
+            ]
+    - name: Apply profile role
+      ansible.builtin.include_role:
+        name: "{{ selected_profile }}"

@@ -1,0 +1,17 @@
+---
+- name: Install GrafX2
+  ansible.builtin.apt:
+    name: grafx2
+    state: present
+  become: true
+
+- name: Install pixel-art Flatpaks
+  ansible.builtin.command:
+    argv: [flatpak, install, --system, -y, "{{ flatpak_remote }}", "{{ item }}"]
+  loop:
+    - org.aseprite.Aseprite
+    - com.github.libresprite.LibreSprite
+    - com.orama_interactive.Pixelorama
+  become: true
+  changed_when: false
+  failed_when: false
