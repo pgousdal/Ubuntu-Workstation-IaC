@@ -1,29 +1,45 @@
 # Release checklist
 
 Use this checklist before tagging a release. Each item is automated where
-possible (`make check` covers the static gates).
+possible (`make check`, `make preflight`, and `make release-readiness` cover the
+static gates).
 
 ## Static validation
 
 - [ ] `make check` passes (pytest, all playbook syntax, `bash -n`, Compose
       config, `git diff --check`).
 - [ ] `make check-compose` passes with Docker present.
+- [ ] `make preflight` passes (platform inspection, shell syntax, playbook
+      syntax, pytest, profile-plan samples, Compose config, external
+      URL/checksum policy — no host changes).
 - [ ] `make integration-test` passes (Ubuntu 24.04 container, identity role,
       profile-plan for all profiles, playbook syntax).
-- [ ] No trailing blank lines / newline issues in YAML (`test_all_yaml_files_end_with_newline`).
+- [ ] `make release-readiness` reports all 12 items and is release-ready
+      (no missing required components; checksum policy satisfied).
+- [ ] No trailing blank lines / newline issues in text files
+      (`test_all_text_files_end_with_single_newline`).
 - [ ] No secrets committed (`test_no_secrets_committed`, `.env.example` scan).
 
 ## Provisioning correctness
 
 - [ ] Every profile still starts with `identity` and resolves the correct
       non-root user/home (`make profile-plan PROFILE=<x>` for a sample).
-- [ ] `workstation_user_override` is documented in `inventory/localhost.yml`.
+- [ ] Platform policy is strict: only Ubuntu 24.04 (amd64) by default;
+      `allow_unsupported_release` / `allow_unsupported_arch` overrides fail
+      closed with a prominent warning (`docs/architecture.md`).
 - [ ] All `apt` packages are required-or-optional via `roles/apt_mgmt`; no
-      silent skips.
-- [ ] All Flatpaks use the typed model with a valid Flathub ID and correct
-      `required` flag; LDtk (not on Flathub) stays optional with a fallback.
-- [ ] External tools are pinned with an official URL and `get_url`; opt-in
-      tools default off.
+      silent skips. Raw `apt` only in the shared role and the two documented
+      exceptions (Docker repo, local-DEB Pinokio).
+- [ ] All Flatpaks use the enriched typed model (`id`, `name`, `profile`,
+      `enabled`, `required`, `license_sensitive`, `fallback`); LDtk (not on
+      Flathub) stays optional with a fallback; Aseprite is disabled by default
+      (commercial, license-sensitive).
+- [ ] External tools are pinned with an official URL and `get_url`;
+      `external_tool_version_mode` defaults to `present`; opt-in tools default
+      off.
+- [ ] Checksum policy is satisfied: before releasing set `checksum_policy:
+      strict-fail` (or `external_checksums_required: true`) and real
+      `sha256:hex` checksums for uv/mise/arduino-cli — never invented values.
 - [ ] Embedded/arduino-cli/udev toggles default to off.
 - [ ] Docker compose projects: project name, restart policy, healthchecks,
       named volumes, `.env.example`, `127.0.0.1` binding.
@@ -31,17 +47,19 @@ possible (`make check` covers the static gates).
 ## Doctor / verify
 
 - [ ] `scripts/tool_inventory.yml` matches what roles install
-      (`test_doctor_tools_match_inventory`).
+      (`test_doctor_tools_match_inventory`, `test_versioned_routes_are_pinned_and_match`).
+- [ ] `scripts/tool_inventory.yml` `flatpaks:` section matches the typed lists
+      in `group_vars/all.yml` (`test_tool_inventory_flatpaks_match_group_vars`).
 - [ ] `scripts/doctor.sh --json` output is valid, deterministic JSON and exits
       non-zero when required tools are missing.
 
 ## Docs / release artifacts
 
 - [ ] `CHANGELOG.md` updated with the new version entry.
-- [ ] `README.md` target list, supported-platforms matrix, and external-tools
-      table match the current Makefile and `group_vars/all.yml`.
+- [ ] `README.md` target list, supported-platforms matrix, external-tools
+      table, and CI badge match the current Makefile and `group_vars/all.yml`.
 - [ ] `docs/*` reflect current behavior (architecture, packages, flatpak,
-      external-tools, embedded, testing, docker, profiles).
+      external-tools, embedded, testing, docker, profiles, post-install).
 - [ ] `AGENTS.md` still matches the conventions used by the repository.
 - [ ] `git status --short` shows only intended changes; `git diff --check` clean.
 

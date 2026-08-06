@@ -9,7 +9,7 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
 .PHONY: bootstrap check check-compose apply dry-run verify doctor doctor-json \
         profile profile-plan compose compose-down compose-reset compose-logs \
-        compose-config syntax test integration-test
+        compose-config syntax test integration-test preflight release-readiness
 
 ## bootstrap: install minimum host dependencies (prepare only)
 bootstrap:
@@ -72,6 +72,17 @@ test:
 ## integration-test: safe containerized integration checks (no host changes)
 integration-test:
 	./scripts/integration-test.sh
+
+## preflight: no-change validation before provisioning (platform, syntax, pytest,
+## profile-plan, compose, external URL/checksum policy). Never modifies the host.
+preflight:
+	./scripts/preflight.sh
+
+## release-readiness: 12-point release readiness report (machine-readable with --json).
+## Exits non-zero when required components are missing or the checksum policy is
+## strict-but-incomplete. Disabled Aseprite and optional LDtk are not gates.
+release-readiness:
+	./scripts/release-readiness.sh
 
 ## compose: start temporary dev services for a compose profile
 compose:

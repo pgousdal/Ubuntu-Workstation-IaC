@@ -27,6 +27,12 @@
     state: present
   become: true
 
+# Install Docker packages directly from Docker's official repository. These
+# are NOT in the Ubuntu archive, so apt_mgmt's apt-cache availability check
+# cannot be used here; availability is verified implicitly by apt and any
+# missing package fails loudly. This is the documented exception to the
+# shared-apt rule (audited by the test suite; the ai role's local-DEB install
+# is the other exception).
 - name: Install Docker
   ansible.builtin.apt:
     name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]

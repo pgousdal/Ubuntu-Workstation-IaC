@@ -9,6 +9,14 @@
     uv_arch: "{{ 'x86_64' if ansible_facts.architecture == 'x86_64' else 'aarch64' }}"
     mise_arch: "{{ 'x64' if ansible_facts.architecture == 'x86_64' else 'arm64' }}"
 
+- name: Apply the external checksum policy to uv and mise
+  ansible.builtin.include_role:
+    name: checksum_policy
+  vars:
+    cp_tools:
+      - {name: uv, version: "{{ uv_version }}", checksum: "{{ uv_checksum }}", url: "{{ uv_install_url }}"}
+      - {name: mise, version: "{{ mise_version }}", checksum: "{{ mise_checksum }}", url: "{{ mise_install_url }}"}
+
 - name: Ensure user tool cache exists
   ansible.builtin.file:
     path: "{{ tool_cache_dir }}"
@@ -33,15 +41,18 @@
   failed_when: false
   register: uv_version_check
 
-- name: Set whether uv must be (re)installed
+- name: Set whether uv must be (re)installed (present/pinned/upgrade policy)
   ansible.builtin.set_fact:
-    uv_install_needed: "{{ (uv_version_check.rc != 0) or (uv_version not in (uv_version_check.stdout | default(''))) or uv_update }}"
+    uv_install_needed: >-
+      {{ (uv_version_check.rc != 0) or uv_update or
+         (external_tool_version_mode in ['pinned', 'upgrade'] and
+          uv_version not in (uv_version_check.stdout | default(''))) }}
 
 - name: Download uv release archive
   ansible.builtin.get_url:
     url: "{{ uv_install_url }}"
     dest: "{{ tool_cache_dir }}/uv-{{ uv_version }}.tar.gz"
-    checksum: "{{ (uv_checksum | length > 0) | ternary('sha256:' + uv_checksum, omit) }}"
+    checksum: "{{ (cp_checksums['uv'] | length > 0) | ternary(cp_checksums['uv'], omit) }}"
     mode: "0644"
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"
@@ -94,15 +105,18 @@
   failed_when: false
   register: mise_version_check
 
-- name: Set whether mise must be (re)installed
+- name: Set whether mise must be (re)installed (present/pinned/upgrade policy)
   ansible.builtin.set_fact:
-    mise_install_needed: "{{ (mise_version_check.rc != 0) or (mise_version not in (mise_version_check.stdout | default(''))) or mise_update }}"
+    mise_install_needed: >-
+      {{ (mise_version_check.rc != 0) or mise_update or
+         (external_tool_version_mode in ['pinned', 'upgrade'] and
+          mise_version not in (mise_version_check.stdout | default(''))) }}
 
 - name: Download mise release archive
   ansible.builtin.get_url:
     url: "{{ mise_install_url }}"
     dest: "{{ tool_cache_dir }}/mise-{{ mise_version }}.tar.gz"
-    checksum: "{{ (mise_checksum | length > 0) | ternary('sha256:' + mise_checksum, omit) }}"
+    checksum: "{{ (cp_checksums['mise'] | length > 0) | ternary(cp_checksums['mise'], omit) }}"
     mode: "0644"
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"

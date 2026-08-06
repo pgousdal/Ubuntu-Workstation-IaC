@@ -51,10 +51,38 @@ remote" check:
 - **required** items fail loudly when unavailable (no silent skip),
 - **optional** items warn and are skipped.
 
-Nothing is piped from the internet into a shell; external installers use
-`get_url` from pinned official GitHub releases.
+Flatpak entries are enriched (`id`, `name`, `profile`, `enabled`, `required`,
+`license_sensitive`, `fallback`). Disabled apps are never queried or installed;
+commercial/license-sensitive apps (Aseprite) default to disabled.
+
+Raw `ansible.builtin.apt` package installs are limited to `roles/apt_mgmt` plus
+two documented exceptions: the Docker official repository (`roles/docker`, whose
+packages are not in the Ubuntu archive) and the local-DEB Pinokio install
+(`roles/ai`). Everything else routes through `apt_mgmt`.
+
+External installers use `get_url` from pinned official GitHub releases, never
+pipelines. `roles/checksum_policy` enforces `sha256:hex` verification
+(`dev-warn` default; `strict-fail` / `external_checksums_required` before
+release) and `external_tool_version_mode` controls whether versions are
+reconciled (`present` default: report drift, never action it).
+
+## Platform policy
+
+Only Ubuntu 24.04 (amd64) is supported by default. `roles/base` hard-fails when
+the detected distribution/release/architecture is outside `supported_*` unless
+`allow_unsupported_release` / `allow_unsupported_arch` is explicitly set, in
+which case a prominent warning is printed. doctor/verify report platform status
+best-effort (never fatal there).
 
 ## Compose
 
 Compose projects are disposable dev services, always bound to `127.0.0.1`.
 They never install database servers natively. See `docs/docker.md`.
+
+## Validation gates
+
+`scripts/preflight.sh` (`make preflight`) is the recommended no-change gate
+(platform, syntax, pytest, profile-plan samples, Compose, external
+URL/checksum policy). `scripts/release-readiness.sh` (`make release-readiness`)
+reports the 12 release gates. `scripts/tool_inventory.yml` is the single shared
+data source for doctor, verify, preflight, release-readiness, and the tests.

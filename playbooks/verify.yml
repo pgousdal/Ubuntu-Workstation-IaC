@@ -1,7 +1,7 @@
 ---
 - name: Verify complete workstation
   hosts: all
-  gather_facts: false
+  gather_facts: true
   vars_files:
     - "../group_vars/all.yml"
   roles:

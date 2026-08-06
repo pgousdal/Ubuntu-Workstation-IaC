@@ -9,6 +9,14 @@
 # ---------------------------------------------------------------------------
 # Arduino CLI (opt-in, pinned official GitHub release via get_url)
 # ---------------------------------------------------------------------------
+- name: Apply the external checksum policy to arduino-cli
+  ansible.builtin.include_role:
+    name: checksum_policy
+  vars:
+    cp_tools:
+      - {name: arduino-cli, version: "{{ arduino_cli_version }}", checksum: "{{ arduino_cli_checksum }}", url: "{{ arduino_cli_install_url }}"}
+  when: install_arduino_cli
+
 - name: Check existing arduino-cli version
   ansible.builtin.command:
     argv: ["{{ local_bin }}/arduino-cli", version]
@@ -21,16 +29,19 @@
   register: arduino_cli_version_check
   when: install_arduino_cli
 
-- name: Set whether arduino-cli must be (re)installed
+- name: Set whether arduino-cli must be (re)installed (present/pinned/upgrade policy)
   ansible.builtin.set_fact:
-    arduino_cli_install_needed: "{{ (arduino_cli_version_check.rc != 0) or (arduino_cli_version not in (arduino_cli_version_check.stdout | default(''))) or arduino_cli_update }}"
+    arduino_cli_install_needed: >-
+      {{ (arduino_cli_version_check.rc != 0) or arduino_cli_update or
+         (external_tool_version_mode in ['pinned', 'upgrade'] and
+          arduino_cli_version not in (arduino_cli_version_check.stdout | default(''))) }}
   when: install_arduino_cli
 
 - name: Download arduino-cli release archive
   ansible.builtin.get_url:
     url: "{{ arduino_cli_install_url }}"
     dest: "{{ tool_cache_dir }}/arduino-cli-{{ arduino_cli_version }}.tar.gz"
-    checksum: "{{ (arduino_cli_checksum | length > 0) | ternary('sha256:' + arduino_cli_checksum, omit) }}"
+    checksum: "{{ (cp_checksums['arduino-cli'] | length > 0) | ternary(cp_checksums['arduino-cli'], omit) }}"
     mode: "0644"
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"

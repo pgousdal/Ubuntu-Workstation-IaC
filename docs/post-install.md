@@ -22,11 +22,14 @@ doctor script rather than as missing.
 make verify       # required components must pass
 make doctor       # human-friendly health check
 make doctor-json  # deterministic machine-readable JSON
+make release-readiness   # 12-point release readiness report
 ```
 
 `make verify` exits non-zero only when required components are missing or broken.
 Optional tools (AI CLIs, gamedev Flatpaks) are reported but never fatal. Both
-`verify` and `doctor` consume the same `scripts/tool_inventory.yml`.
+`verify` and `doctor` consume the same `scripts/tool_inventory.yml`, including
+the Flatpak classification model (installed/missing/disabled/license-sensitive)
+and version drift for the pinned external channels.
 
 ## 3. Authenticate your CLIs
 
@@ -52,3 +55,8 @@ stores credentials.
 Pinned versions and update toggles are documented in the README ("External
 installers and update policy"). To upgrade, bump the version variable (or add the
 tool name to the matching `*_update` list) and re-run the profile.
+
+The default `external_tool_version_mode: present` never upgrades or downgrades
+on its own — it only reports drift via `make doctor` / `make verify`. Switch to
+`pinned` (reconcile to the pin, `verify` fails on drift) or `upgrade` (resolve to
+the pin) in `group_vars/all.yml` to change that behaviour.

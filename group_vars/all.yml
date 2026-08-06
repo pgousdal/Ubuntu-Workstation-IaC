@@ -19,12 +19,15 @@ workstation_home: "{{ '/home/' + workstation_user }}"
 supported_distributions: [Ubuntu]
 supported_architectures: ["x86_64"]
 # Hard-fail on unsupported architecture unless this is intentionally set to
-# true for best-effort provisioning (documented, unvalidated).
+# true for best-effort provisioning (documented, unvalidated). Overriding
+# prints a prominent warning.
 allow_unsupported_arch: false
-# Distribution major versions that are considered officially supported. Anything
-# else produces a warning rather than a hard error so newer LTS lines do not
-# break unexpectedly, but it is not validated upstream.
+# Distribution major versions that are considered officially supported.
+# Anything else fails with an actionable message unless allow_unsupported_release
+# is intentionally set to true for best-effort (unvalidated) runs; overriding
+# prints a prominent warning. 24.04 LTS is the only validated release.
 supported_releases: ["24.04"]
+allow_unsupported_release: false
 
 # ---------------------------------------------------------------------------
 # Profile dependency model.
@@ -123,15 +126,38 @@ developer_packages:
 # ---------------------------------------------------------------------------
 # toolchains (uv, mise, Node.js, Corepack)
 # ---------------------------------------------------------------------------
+# External-tool version policy. Controls which external channel binaries are
+# reconciled on each run:
+#   present  - install only if the expected binary is missing. Version drift is
+#              reported and never actioned (no downgrade/upgrade/reconcile by
+#              default). {default; safest}
+#   pinned   - additionally reinstall when the on-disk version does not match
+#              the pinned variable (reconciles to the pinned version).
+#   upgrade  - resolve to the pinned version whenever it differs and honor the
+#              *_{update} toggles that force a refresh.
+external_tool_version_mode: "present"
+
+# Checksum policy for external get_url installers (uv, mise, arduino-cli).
+#   dev-warn     - warn when a pinned binary has no checksum (visible in -v); do
+#                  not fail. {default; local/dev}
+#   release-warn - always warn explicitly when a checksum is missing, but do not
+#                  fail (use when publishing is not covered by a strict gate).
+#   strict-fail  - fail BEFORE download/extract when an expected checksum is
+#                  empty. Required releasing.
+# external_checksums_required: true is shorthand for checksum_policy: strict-fail.
+checksum_policy: "dev-warn"
+external_checksums_required: false
+
 # Pinned external installer versions. Bump intentionally; documented update
 # policy lives in docs and the CHANGELOG. Installs are skipped when the expected
-# command is already available and matches the pinned version.
+# command is already available and matches the pinned version (see
+# external_tool_version_mode above for exactly when reconciliation happens).
 uv_version: "0.12.2"
-uv_checksum: ""            # optional "sha256 hex"; empty disables verification
+uv_checksum: ""            # optional "sha256:hex" (or bare hex); empty is allowed under checksum_policy
 uv_install_url: "https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-{{ uv_arch }}-unknown-linux-gnu.tar.gz"
 
 mise_version: "2026.8.2"
-mise_checksum: ""          # optional; empty disables verification
+mise_checksum: ""          # optional; see checksum_policy
 mise_install_url: "https://github.com/jdx/mise/releases/download/v{{ mise_version }}/mise-v{{ mise_version }}-linux-{{ mise_arch }}.tar.gz"
 
 # Node.js version installed through mise. Pin a full LTS version for
@@ -210,34 +236,80 @@ docker_log_limit: true
 # ---------------------------------------------------------------------------
 # gamedev / flatpak profiles
 # ---------------------------------------------------------------------------
-# Flatpak apps use a typed structure: `id` (Flathub app ID), `required`
-# (fail when unavailable on the remote) vs optional (warn and skip), and a
-# short `fallback` hint for optional apps. `flatpak remote-info` is always
-# queried first; nothing is installed silently.
+# Flatpak apps use a typed structure. Every entry carries:
+#   id               Flathub app ID (never guessed; `flatpak remote-info` must
+#                    succeed before anything is installed)
+#   name             human-readable display name (kept through verify/doctor)
+#   profile          owning profile (gamedev | pixelart)
+#   enabled          install + verify this app (default true). Disabled apps are
+#                    never queried, installed, or verified as failing; they are
+#                    reported as intentionally disabled.
+#   required         fail when the app is unavailable on the remote (true) vs
+#                    warn and skip (false)
+#   license_sensitive  commercial / proprietary or license-bound app; always
+#                    opt-in (enabled: false by default) and never fatal when
+#                    missing
+#   fallback         short hint shown when the app is skipped or disabled
 gamedev_apt_packages: [tiled, blender]
 gamedev_flatpak_apps:
   - id: org.godotengine.Godot
+    name: Godot Engine
+    profile: gamedev
+    enabled: true
     required: true
+    license_sensitive: false
   - id: org.godotengine.GodotSharp
+    name: Godot Mono (.NET)
+    profile: gamedev
+    enabled: true
     required: false
-    fallback: "Unofficial Flathub build (.NET); see docs/flatpak.md"
+    license_sensitive: false
+    fallback: "Community-maintained unofficial Flathub build (.NET SDK integration is not guaranteed); see docs/flatpak.md and docs/godot-dialogic.md"
   - id: org.renpy.RenPy
+    name: Ren'Py
+    profile: gamedev
+    enabled: true
     required: true
+    license_sensitive: false
   - id: io.ldtk.LDtk
+    name: LDtk
+    profile: gamedev
+    enabled: true
     required: false
+    license_sensitive: false
     fallback: "LDtk has no Flathub package yet (deepnight/ldtk#625); use the official Linux build from https://ldtk.io/download/"
 
 pixelart_apt_packages: [grafx2]
 pixelart_flatpak_apps:
+  # Aseprite is commercial software (license-sensitive). It is intentionally
+  # disabled by default and never queried, installed, or verified while
+  # disabled. Set enabled: true only after you have purchased a license and
+  # accept the commercial terms. Free/open alternatives remain available.
   - id: org.aseprite.Aseprite
-    required: true
+    name: Aseprite
+    profile: pixelart
+    enabled: false
+    required: false
+    license_sensitive: true
+    fallback: "Commercial license required; set enabled: true to opt in. Free alternatives: LibreSprite and Pixelorama are installed by the pixelart profile."
   - id: com.github.libresprite.LibreSprite
+    name: LibreSprite
+    profile: pixelart
+    enabled: true
     required: true
+    license_sensitive: false
   - id: com.orama_interactive.Pixelorama
+    name: Pixelorama
+    profile: pixelart
+    enabled: true
     required: true
+    license_sensitive: false
 
-# Flatpak apps checked by the verify role (derived from the typed lists).
-verify_flatpak_apps: "{{ (gamedev_flatpak_apps + pixelart_flatpak_apps) | map(attribute='id') | list }}"
+# Flatpak apps checked by the verify role and doctor.sh. This is the canonical,
+# enriched structure (the typed install lists above flattened with full
+# metadata). The same structure is mirrored in scripts/tool_inventory.yml so
+# doctor (bash) and the verify role (Ansible) share one data source.
+verify_flatpak_apps: "{{ gamedev_flatpak_apps + pixelart_flatpak_apps }}"
 
 # Dialogic is project scoped. Enable per-Godot-project installation by setting
 # dialogic_install true, dialogic_archive (a ZIP filename under
@@ -283,7 +355,7 @@ embedded_packages:
 # (from embedded_packages); `arduino-cli` is the modern toolchain frontend.
 install_arduino_cli: false
 arduino_cli_version: "1.5.1"
-arduino_cli_checksum: ""   # optional "sha256 hex"; empty disables verification
+arduino_cli_checksum: ""   # optional "sha256:hex" (or bare hex); see checksum_policy
 arduino_cli_install_url: "https://github.com/arduino/arduino-cli/releases/download/v{{ arduino_cli_version }}/arduino-cli_{{ arduino_cli_version }}_Linux_64bit.tar.gz"
 # Set true to force re-download/reinstall of the pinned arduino-cli.
 arduino_cli_update: false

@@ -1,5 +1,87 @@
 # Changelog
 
+## 0.2.1 - unreleased (M0.2.1)
+
+Optionality, verification, and release-readiness cleanup: stricter platform and
+version policy, enriched Flatpak model with an opt-in Aseprite, shared
+doctor/verify classifications, and new preflight/release-readiness gates.
+
+### Optionality / commercial apps
+
+- Flatpak entries are now enriched (`id`, `name`, `profile`, `enabled`,
+  `required`, `license_sensitive`, `fallback`). Disabled apps are never queried,
+  installed, or verified as failing.
+- Aseprite (`org.aseprite.Aseprite`) is commercial and license-sensitive: it is
+  **disabled by default** (`enabled: false`) and only installed after explicit
+  opt-in. Free alternatives LibreSprite and Pixelorama remain installed by the
+  pixelart profile.
+- Godot Mono (`GodotSharp`) stays optional and is documented as a
+  community-maintained, experimental build; a future `dotnet` role is noted but
+  not shipped.
+
+### Verification / doctor classifications
+
+- `verify_flatpak_apps` now carries the full enriched structure (not just ids),
+  and `scripts/tool_inventory.yml` gained `flatpaks:` and `platform:` sections —
+  the single shared data source for doctor, verify, preflight, release-readiness
+  and the tests.
+- doctor/verify classify Flatpaks with eight statuses: installed_required,
+  installed_optional, missing_required, missing_optional, disabled,
+  unavailable_on_remote, unsupported_on_platform, license_sensitive_opt_in.
+- Versioned external channels (uv, mise, node, arduino-cli) are classified as
+  matching / older / newer / unknown with update availability reported only when
+  checked.
+
+### Version + checksum policy
+
+- `external_tool_version_mode` (present | pinned | upgrade). Default `present`:
+  no downgrade/upgrade/reconcile, drift is reported only. `pinned` reconciles and
+  `make verify` fails on drift.
+- `checksum_policy` (dev-warn | release-warn | strict-fail) +
+  `external_checksums_required`. strict mode fails **before** download when a
+  checksum is empty. Checksums accept bare hex or `sha256:hex`. New shared
+  `roles/checksum_policy`.
+
+### Platform policy
+
+- `allow_unsupported_release: false` added; the `base` role now **fails** on any
+  release outside 24.04 (and any architecture outside amd64) unless explicitly
+  overridden, with a prominent warning when overridden.
+
+### Package availability audit
+
+- Audited: raw `ansible.builtin.apt` is now limited to `apt_mgmt` plus the two
+  documented exceptions (Docker official repo, local-DEB Pinokio). Enforced by
+  tests.
+
+### Preflight + release-readiness
+
+- New `make preflight` (`scripts/preflight.sh`): no-change gate covering
+  platform, shell + playbook syntax, pytest, profile-plan samples, Compose, and
+  external URL/checksum policy.
+- New `make release-readiness` (`scripts/release-readiness.sh`): 12-point
+  report, machine-readable with `--json`, non-zero when not release-ready.
+  Disabled Aseprite and optional LDtk are not gates.
+
+### CI / status
+
+- CI job renamed (`Static validation`), covers all four playbooks, and adds a
+  newline-at-EOF check plus the preflight external-policy step. README gained the
+  CI badge. Every text file now ends with exactly one newline.
+
+### Testing
+
+- Suite expanded from 55 to 87 tests covering the enriched Flatpak model,
+  Aseprite opt-in, shared-inventory consistency, version/checksum policy,
+  platform overrides, the package audit, preflight/release-readiness, CI
+  coverage, and newline-at-EOF.
+
+### Documentation
+
+- Updated README, AGENTS.md, and docs: architecture, flatpak, external-tools,
+  release-checklist, testing, profiles, post-install, troubleshooting,
+  godot-dialogic.
+
 ## 0.2.0 - unreleased (M0.2)
 
 Release-quality hardening: identity resolution, platform guards, availability

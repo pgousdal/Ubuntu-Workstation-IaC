@@ -7,7 +7,16 @@
 - Never use unguarded `curl | sh`; external installers use `get_url` from pinned
   official releases with an optional SHA-256 check.
 - Pin external tool versions in `group_vars/all.yml`; provide an explicit
-  `*_update` toggle rather than always installing latest.
+  `*_update` toggle rather than always installing latest. Respect
+  `external_tool_version_mode` (present/pinned/upgrade): the default `present`
+  mode must never downgrade/upgrade/reconcile — drift is reported only.
+- Never invent a checksum. External checksums are `sha256:hex` (or bare hex);
+  under `checksum_policy: strict-fail` / `external_checksums_required: true` an
+  empty checksum must fail BEFORE download.
+- Platform policy is strict: only Ubuntu 24.04 (amd64) by default. New
+  release/arch handling must fail unless `allow_unsupported_release` /
+  `allow_unsupported_arch` is explicitly set, and print a prominent warning when
+  overridden.
 - Never add SDR software to this repository.
 - Never install PostgreSQL, MariaDB, or Redis as native services; provide only
   containerized Compose profiles bound to 127.0.0.1.
@@ -16,22 +25,30 @@
   commit secrets).
 - Prefer official repositories and versioned artifacts; never guess an unofficial
   download URL.
-- Never guess a Flatpak app ID: keep the typed `*_flatpak_apps` lists in
-  `group_vars/all.yml` and let `flatpak remote-info` determine availability.
+- Never guess a Flatpak app ID: keep the enriched `*_flatpak_apps` lists in
+  `group_vars/all.yml` (id, name, profile, enabled, required,
+  license_sensitive, fallback) and let `flatpak remote-info` determine
+  availability. Disabled apps are never queried/installed/verified as failing.
   LDtk (`io.ldtk.LDtk`) is not on Flathub, so it stays optional with a fallback.
+  Aseprite is commercial/license-sensitive: it stays disabled and opt-in.
 - Dialogic must be installed inside a selected Godot project.
 - Add verification coverage for every installed tool: keep
-  `scripts/tool_inventory.yml` in sync with what the roles install, and keep
-  `scripts/doctor.sh` and the `verify` role consuming that inventory.
+  `scripts/tool_inventory.yml` in sync with what the roles install and with
+  `group_vars/all.yml` (its `flatpaks:` and `platform:` sections and the
+  `expected_version` pins). Keep `scripts/doctor.sh` and the `verify` role
+  consuming that single inventory with the same classification strings.
 - Every profile must start with the `identity` role (resolves the workstation
   user/home from the account database and refuses provisioning as root without
   an override).
 - Packages/Flatpaks use a required-fail / optional-warn availability model via
-  `roles/apt_mgmt` and `roles/flatpak_mgmt`; no silent installs.
+  `roles/apt_mgmt` and `roles/flatpak_mgmt`; no silent installs. Raw
+  `ansible.builtin.apt` is only allowed in `apt_mgmt` plus the documented
+  exceptions (Docker official repo in `docker`, local-DEB Pinokio in `ai`).
 - Every playbook loads `group_vars/all.yml` explicitly via `vars_files`.
 - Profiles resolve dependencies via `profile_roles` in
   `group_vars/all.yml`; keep the map in sync with role names and keep every
   profile's first role as `identity`.
 - Run `make check` (or at least `make check` + `make check-compose`) before
   committing; run `make integration-test` after structural changes to roles or
-  playbooks.
+  playbooks. `make preflight` is the recommended no-change gate before any real
+  provisioning, and `make release-readiness` reports the release gates.

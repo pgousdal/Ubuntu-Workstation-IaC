@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import shutil
 import subprocess
 import yaml
@@ -148,6 +149,7 @@ def test_platform_variables_are_configured():
     assert data["supported_distributions"] == ["Ubuntu"]
     assert data["supported_architectures"] == ["x86_64"]
     assert data["allow_unsupported_arch"] is False
+    assert data["allow_unsupported_release"] is False
     assert data["supported_releases"] == ["24.04"]
 
 
@@ -227,9 +229,12 @@ def test_verify_flatpak_apps_derived():
     data = vars_data()
     assert "verify_flatpak_apps" in data, "verify_flatpak_apps must be defined"
     expr = data["verify_flatpak_apps"]
-    assert isinstance(expr, str), "verify_flatpak_apps is a Jinja template over the typed lists"
+    assert isinstance(expr, str), "verify_flatpak_apps is a Jinja expression over the typed lists"
     assert "gamedev_flatpak_apps" in expr and "pixelart_flatpak_apps" in expr
-    assert "map(attribute='id')" in expr, "verify_flatpak_apps must map to the typed app ids"
+    # verify_flatpak_apps is now the enriched canonical structure (concatenation
+    # of the typed lists), not a projection of ids only.
+    assert "map(attribute='id')" not in expr, \
+        "verify_flatpak_apps must preserve full Flatpak metadata (not collapse to ids)"
 
 
 # ---------------------------------------------------------------------------
@@ -488,3 +493,307 @@ def test_compose_env_example_has_no_real_secrets():
             if any(s in key.lower() for s in ["password", "secret", "key"]):
                 assert value.strip().lower() in {"", "devonly", "changeme", "postgres"}, \
                     f"env example {example} may contain a real secret: {key}={value}"
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: Flatpak enrichment (name / enabled / license_sensitive), Aseprite opt-in
+# ---------------------------------------------------------------------------
+def test_flatpak_entries_are_enriched():
+    for app in _all_flatpak_apps():
+        assert "name" in app and app["name"], f"flatpak {app.get('id')} missing name"
+        assert "profile" in app, f"flatpak {app.get('id')} missing profile"
+        assert isinstance(app["enabled"], bool), f"flatpak {app.get('id')} enabled must be bool"
+        assert isinstance(app["license_sensitive"], bool), f"flatpak {app.get('id')} license_sensitive must be bool"
+        assert isinstance(app["required"], bool)
+
+
+def test_aseprite_is_disabled_opt_in_and_license_sensitive():
+    aseprite = next(a for a in _all_flatpak_apps() if a["id"] == "org.aseprite.Aseprite")
+    assert aseprite["enabled"] is False, "Aseprite must be disabled by default (commercial)"
+    assert aseprite["required"] is False, "disabled apps must not be required"
+    assert aseprite["license_sensitive"] is True, "Aseprite is commercial and license-sensitive"
+    assert "libresprite" in aseprite["fallback"].lower() and "pixelorama" in aseprite["fallback"].lower(), \
+        "Aseprite fallback must point at the free alternatives"
+
+
+def test_no_disabled_app_is_required():
+    for app in _all_flatpak_apps():
+        if not app["enabled"]:
+            assert app["required"] is False, f"disabled app {app.get('id')} must not be required"
+
+
+def test_godotsharp_is_experimental_and_optional():
+    godotsharp = next(a for a in _all_flatpak_apps() if a["id"] == "org.godotengine.GodotSharp")
+    assert godotsharp["required"] is False, "GodotSharp is community-maintained; must stay optional"
+    assert "community" in godotsharp["fallback"].lower(), "GodotSharp must be documented as community-maintained"
+
+
+def test_flatpak_mgmt_skips_disabled_apps():
+    src = (ROOT / "roles/flatpak_mgmt/tasks/main.yml").read_text(encoding="utf-8")
+    assert "selectattr('enabled', 'default', true)" in src, "flatpak_mgmt must restrict to enabled apps"
+    assert "fm_disabled_apps" in src
+
+
+def test_tool_inventory_flatpaks_match_group_vars():
+    inv = tool_inventory_data()
+    inv_apps = inv["flatpaks"]
+    assert len(inv_apps) == len(_all_flatpak_apps())
+    expected_by_id = {a["id"]: a for a in _all_flatpak_apps()}
+    for e in inv_apps:
+        g = expected_by_id[e["id"]]
+        for key in ["name", "profile", "enabled", "required", "license_sensitive", "fallback"]:
+            assert e.get(key) == g.get(key), \
+                f"tool_inventory flatpak {e['id']} field {key} out of sync with group_vars"
+        assert set(e) >= {"id", "name", "profile", "enabled", "required", "license_sensitive"}
+
+
+def test_verify_flatpak_apps_matches_tool_inventory_flatpaks():
+    inv = tool_inventory_data()
+    expr = vars_data()["verify_flatpak_apps"]
+    assert "gamedev_flatpak_apps + pixelart_flatpak_apps" in expr
+    inv_ids = [f["id"] for f in inv["flatpaks"]]
+    gv_ids = [a["id"] for a in _all_flatpak_apps()]
+    assert sorted(inv_ids) == sorted(gv_ids)
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: shared platform policy + doctor/verify classifications
+# ---------------------------------------------------------------------------
+def test_tool_inventory_has_platform_policy():
+    pl = tool_inventory_data().get("platform")
+    assert pl, "tool_inventory must declare platform policy"
+    data = vars_data()
+    assert pl["supported_distributions"] == data["supported_distributions"]
+    assert pl["supported_releases"] == data["supported_releases"]
+    assert pl["supported_architectures"] == data["supported_architectures"]
+
+
+def test_versioned_routes_are_pinned_and_match():
+    data = vars_data()
+    expected = {"uv": data["uv_version"], "mise": data["mise_version"],
+                "node": data["mise_node_version"], "arduino-cli": data["arduino_cli_version"]}
+    for t in tool_inventory_data()["tools"]:
+        if "expected_version" in t:
+            assert t["name"] in expected, f"versioned tool {t['name']} has no pin in group_vars"
+            assert t["expected_version"] == expected[t["name"]], \
+                f"tool_inventory pin for {t['name']} differs from group_vars"
+            assert t.get("version_match"), f"versioned tool {t['name']} needs version_match"
+
+
+def test_doctor_has_all_versioned_classifications():
+    doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+    for c in ["matching", "older", "newer", "unknown", "update_checked"]:
+        assert c in doctor, f"doctor.sh must classify versioned tools as {c}"
+
+
+def test_doctor_has_flatpak_classifications():
+    doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+    for c in ["installed_required", "installed_optional", "missing_required",
+              "missing_optional", "disabled", "unavailable_on_remote",
+              "unsupported_on_platform", "license_sensitive_opt_in"]:
+        assert c in doctor, f"doctor.sh missing flatpak classification {c}"
+
+
+def test_verify_role_has_flatpak_classifications():
+    verify = (ROOT / "roles/verify/tasks/main.yml").read_text(encoding="utf-8")
+    for c in ["installed_required", "installed_optional", "missing_required",
+              "missing_optional", "disabled", "unavailable_on_remote",
+              "unsupported_on_platform", "license_sensitive_opt_in"]:
+        assert c in verify, f"verify role missing flatpak classification {c}"
+
+
+def test_verify_and_doctor_share_flatpak_source():
+    inv = tool_inventory_data()
+    assert "flatpaks" in inv and inv["flatpaks"], "tool_inventory must carry flatpaks"
+    doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+    verify = (ROOT / "roles/verify/tasks/main.yml").read_text(encoding="utf-8")
+    assert "flatpaks" in doctor and "tool_inventory['flatpaks']" in verify
+
+
+def test_doctor_platform_policy_reads_inventory():
+    doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+    assert "PLATFORM" in doctor, "doctor.sh must read platform policy from the inventory"
+    assert "supported_releases" in doctor
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: version + checksum policy
+# ---------------------------------------------------------------------------
+def test_version_mode_and_checksum_policy_configured():
+    data = vars_data()
+    assert data["external_tool_version_mode"] in ["present", "pinned", "upgrade"]
+    assert data["external_tool_version_mode"] == "present", "default must be present (no reconcile)"
+    assert data["checksum_policy"] in ["dev-warn", "release-warn", "strict-fail"]
+    assert isinstance(data["external_checksums_required"], bool)
+    assert data["external_checksums_required"] is False, "strict checksums must default off"
+
+
+def test_checksum_policy_role_exists_and_is_used():
+    assert (ROOT / "roles/checksum_policy/tasks/main.yml").exists()
+    for role in ["toolchains", "embedded"]:
+        src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
+        assert "checksum_policy" in src, f"{role} must apply the checksum policy"
+        assert "cp_checksums" in src, f"{role} must consume normalized cp_checksums"
+    policy = (ROOT / "roles/checksum_policy/tasks/main.yml").read_text(encoding="utf-8")
+    assert "cp_enforce" in policy, "policy must compute an enforcement flag"
+    assert "never invent" in policy, "policy must forbid inventing checksums"
+
+
+def test_no_invented_checksums():
+    data = vars_data()
+    for key in ["uv_checksum", "mise_checksum", "arduino_cli_checksum"]:
+        v = data[key]
+        assert v == "" or len(v) == 64 or (":" in v and len(v.split(":")[1]) == 64), \
+            f"{key} must be empty or a full sha256:hex"
+
+
+def test_version_modes_guarded_in_roles():
+    for role in ["toolchains", "embedded"]:
+        src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
+        assert "external_tool_version_mode" in src, f"{role} must honor the version mode"
+
+
+def test_present_mode_does_not_reconcile_versions():
+    for role in ["toolchains", "embedded"]:
+        src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
+        assert "in ['pinned', 'upgrade']" in src, \
+            f"{role} must only reconcile on version mismatch in pinned/upgrade mode"
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: unsupported platform policy
+# ---------------------------------------------------------------------------
+def test_base_role_fails_on_unsupported_release():
+    base = (ROOT / "roles/base/tasks/main.yml").read_text(encoding="utf-8")
+    assert "allow_unsupported_release" in base, "base must guard unsupported releases"
+    assert "Assert supported release" in base
+    assert "Warn prominently" in base
+
+
+def test_allow_unsupported_vars_are_false_by_default():
+    data = vars_data()
+    assert data["allow_unsupported_arch"] is False
+    assert data["allow_unsupported_release"] is False
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: package availability audit
+# ---------------------------------------------------------------------------
+def test_raw_apt_only_in_classified_layers():
+    # Shared mechanism + documented exceptions: docker (official repo, not in
+    # the Ubuntu archive) and ai (local DEB artifact). base may only refresh
+    # the apt cache; every actual install goes through apt_mgmt.
+    allowed_roles = {"apt_mgmt", "docker", "ai", "base"}
+    offenders = []
+    for role_dir in (ROOT / "roles").iterdir():
+        task = role_dir / "tasks" / "main.yml"
+        if not task.exists():
+            continue
+        text = task.read_text(encoding="utf-8")
+        if "ansible.builtin.apt" in text or "ansible.builtin.apt_repository" in text:
+            if role_dir.name not in allowed_roles:
+                offenders.append(role_dir.name)
+    assert not offenders, f"raw apt usage outside classified roles: {offenders}"
+    # base role may only refresh the apt cache through its task; real installs
+    # go through apt_mgmt
+    base = (ROOT / "roles/base/tasks/main.yml").read_text(encoding="utf-8")
+    assert "include_role" in base and "apt_mgmt" in base
+
+
+def test_every_package_role_uses_apt_mgmt():
+    for role in ["base", "developer", "graphics", "audio", "video", "content_creator",
+                 "retro", "embedded", "documentation", "networking", "gamedev", "pixelart"]:
+        src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
+        assert "apt_mgmt" in src, f"{role} must route packages through apt_mgmt"
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: preflight + release-readiness
+# ---------------------------------------------------------------------------
+def test_preflight_and_release_readiness_exist_and_parse():
+    for script in ["preflight.sh", "release-readiness.sh"]:
+        path = ROOT / "scripts" / script
+        assert path.exists(), f"missing scripts/{script}"
+        assert path.stat().st_mode & 0o111, f"scripts/{script} must be executable"
+        result = subprocess.run(["bash", "-n", str(path)], capture_output=True, text=True)
+        assert result.returncode == 0, f"{script}: {result.stderr}"
+
+
+def test_preflight_is_non_destructive():
+    preflight = (ROOT / "scripts/preflight.sh").read_text(encoding="utf-8")
+    assert "--syntax-check" in preflight
+    assert "profile_plan.yml" in preflight
+    # preflight must never run a provisioning playbook
+    for forbidden in ["playbooks/workstation.yml", "playbooks/profile.yml",
+                      "playbooks/verify.yml", " ansible-playbook apply"]:
+        assert forbidden not in preflight, f"preflight must not run {forbidden}"
+
+
+def test_preflight_checks_external_policy():
+    preflight = (ROOT / "scripts/preflight.sh").read_text(encoding="utf-8")
+    assert "checksum_policy" in preflight
+    assert "github.com" in preflight
+
+
+def test_release_readiness_does_not_gate_on_disabled_aseprite_or_ldtk():
+    rr = (ROOT / "scripts/release-readiness.sh").read_text(encoding="utf-8")
+    assert "disabled_commercial" in rr
+    assert "informational" in rr.lower() or "not a gate" in rr.lower()
+    result = subprocess.run(["bash", "-n", str(ROOT / "scripts/release-readiness.sh")],
+                            capture_output=True, text=True)
+    assert result.returncode == 0
+
+
+def test_release_readiness_json_is_valid():
+    script = ROOT / "scripts/release-readiness.sh"
+    result = subprocess.run(["bash", str(script), "--json"], capture_output=True, text=True)
+    payload = json.loads(result.stdout)
+    for key in ["platform", "required_missing", "optional_missing", "disabled_commercial",
+                "checksum_policy", "version_drift", "ci", "compose", "git",
+                "local_artifacts_missing", "requires_new_login", "auth_pending",
+                "release_ready", "blockers"]:
+        assert key in payload, f"release-readiness JSON missing {key}"
+    assert result.returncode == (0 if payload["release_ready"] else 1), (
+        f"exit code {result.returncode} must reflect release_ready={payload['release_ready']}"
+    )
+
+
+def test_makefile_has_preflight_and_release_readiness_targets():
+    makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "preflight:" in makefile
+    assert "release-readiness:" in makefile
+    assert "scripts/preflight.sh" in makefile
+    assert "scripts/release-readiness.sh" in makefile
+
+
+# ---------------------------------------------------------------------------
+# M0.2.1: CI / status visibility
+# ---------------------------------------------------------------------------
+def test_ci_has_named_job_and_playbook_coverage():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "name: Static validation" in ci, "CI job must be named"
+    for pb in ["workstation.yml", "profile.yml", "profile_plan.yml", "verify.yml"]:
+        assert pb in ci, f"CI must cover {pb}"
+    assert "Newline-at-EOF" in ci, "CI must include a newline-at-EOF check"
+    assert "preflight.sh" in ci
+
+
+def test_readme_has_ci_badge():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "actions/workflows/ci.yml/badge.svg" in readme, "README must show the CI badge"
+
+
+def test_all_text_files_end_with_single_newline():
+    bad = []
+    for p in ROOT.rglob("*"):
+        if not p.is_file() or ".git" in p.parts or ".pytest_cache" in p.parts or p.suffix in {".pyc", ".pyo", ".retry"}:
+            continue
+        try:
+            b = p.read_bytes()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if b and not b.endswith(b"\n"):
+            bad.append(f"{p}: no trailing newline")
+        elif b.endswith(b"\n\n"):
+            bad.append(f"{p}: trailing blank lines")
+    assert not bad, "files must end with exactly one newline: " + "; ".join(bad[:5])

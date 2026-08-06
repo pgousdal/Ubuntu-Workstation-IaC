@@ -1,0 +1,208 @@
+#!/usr/bin/env bash
+#
+# release-readiness.sh - 12-point release readiness report.
+#
+# Reports (never modifies anything):
+#   1.  platform (distro / release / arch vs supported policy)
+#   2.  required components present? (missing count from doctor)
+#   3.  optional components present? (missing count)
+#   4.  disabled commercial / license-sensitive apps (informational; not a gate)
+#   5.  checksum policy state for external installers
+#   6.  external-version drift (matching/older/newer/unknown)
+#   7.  CI workflow present and covering all playbooks
+#   8.  Docker Compose validation (when Docker present)
+#   9.  git working tree state + whitespace check
+#   10. missing opt-in local artifacts (pinokio/losslesscut/obs/dialogic)
+#   11. login/logout required (tools reachable only after a new login)
+#   12. pending authentication (gh / claude / codex)
+#
+# Deliberately NOT gates: disabled Aseprite (license-sensitive opt-in) and the
+# optional LDtk app (not on Flathub). Those are informational by design.
+#
+# Usage:
+#   ./scripts/release-readiness.sh            human-readable report
+#   ./scripts/release-readiness.sh --json     machine-readable JSON
+set -uo pipefail
+
+JSON_MODE=false
+if [[ "${1:-}" == "--json" ]]; then
+  JSON_MODE=true
+elif [[ -n "${1:-}" ]]; then
+  echo "Unknown option: $1 (usage: $0 [--json])" >&2
+  exit 2
+fi
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+DOCTOR_JSON="$(bash "$SCRIPT_DIR/doctor.sh" --json 2>/dev/null)"
+
+FACTS="$(python3 - "$ROOT" "$DOCTOR_JSON" <<'PY'
+import json, os, sys
+root, doctor_json = sys.argv[1], sys.argv[2]
+gv = yaml = None
+import yaml
+gv = yaml.safe_load(open(os.path.join(root, "group_vars/all.yml")))
+doc = json.loads(doctor_json)
+
+checks = doc.get("checks", [])
+summ = doc.get("summary", {})
+sysinfo = doc.get("system", {})
+
+def has_status(name, status):
+    return any(c.get("name") == name and c.get("status") == status for c in checks)
+
+disabled_commercial = [c["name"] for c in checks
+                       if c["status"] in ("disabled", "license_sensitive_opt_in")]
+versioned = [{"name": c["name"], "status": c["status"]}
+             for c in checks if c["status"] in ("matching", "older", "newer", "unknown")]
+
+checksum_policy = gv.get("checksum_policy", "")
+cs_required = gv.get("external_checksums_required", False)
+cs_tools = [
+    ("uv", gv.get("uv_checksum", "")),
+    ("mise", gv.get("mise_checksum", "")),
+    ("arduino-cli", gv.get("arduino_cli_checksum", "")),
+]
+strict = cs_required or checksum_policy == "strict-fail"
+cs_missing = [name for name, cs in cs_tools if not cs]
+
+ci_path = os.path.join(root, ".github/workflows/ci.yml")
+ci = {"exists": os.path.exists(ci_path)}
+if ci["exists"]:
+    ci_text = open(ci_path).read()
+    ci["name"] = next((l.split(":", 1)[1].strip() for l in ci_text.splitlines()
+                       if l.startswith("name:")), "")
+    ci["job"] = next((l.strip().rstrip(":") for l in ci_text.splitlines()
+                      if l.strip().startswith("validate:")), "")
+    ci["playbooks"] = sorted({os.path.basename(p) for p in
+                              ["playbooks/workstation.yml", "playbooks/profile.yml",
+                               "playbooks/profile_plan.yml", "playbooks/verify.yml"]
+                              if p in ci_text})
+
+artifacts = []
+if gv.get("install_pinokio") and not gv.get("pinokio_deb_filename"):
+    artifacts.append("pinokio DEB (install_pinokio: true, pinokio_deb_filename empty)")
+if gv.get("install_losslesscut") and not gv.get("losslesscut_artifact_path"):
+    artifacts.append("LosslessCut artifact (install_losslesscut: true, artifact path empty)")
+if gv.get("dialogic_install") and not gv.get("dialogic_archive"):
+    artifacts.append("Dialogic archive (dialogic_install: true, archive empty)")
+if gv.get("obs_plugins_enabled"):
+    artifacts.append("OBS plugin artifacts (obs_plugins_enabled: true; plugins are manual contracts)")
+
+auth_pending = []
+if not has_status("gh-auth", "authenticated") and not any(
+        c["name"] == "gh-auth" for c in checks):
+    auth_pending.append("gh")
+if not os.path.isdir(os.path.expanduser("~/.claude")) and not os.path.isdir(
+        os.path.expanduser("~/.config/claude-code")):
+    auth_pending.append("claude-code")
+if not os.path.exists(os.path.expanduser("~/.codex/auth.json")):
+    auth_pending.append("codex")
+
+release_ready = True
+blockers = []
+if summ.get("missing_required", 0) > 0:
+    release_ready = False; blockers.append("missing required components")
+if strict and cs_missing:
+    release_ready = False; blockers.append("missing checksums under strict policy")
+
+print(json.dumps({
+    "platform": sysinfo,
+    "required_missing": summ.get("missing_required", 0),
+    "optional_missing": summ.get("missing_optional", 0),
+    "requires_new_login": summ.get("requires_new_login", 0),
+    "disabled_commercial": disabled_commercial,
+    "checksum_policy": {"mode": "strict-fail" if strict else checksum_policy,
+                        "missing": cs_missing, "strict": strict},
+    "version_drift": versioned,
+    "update_checked": doc.get("policy", {}).get("update_checked", 0),
+    "ci": ci,
+    "local_artifacts_missing": artifacts,
+    "auth_pending": auth_pending,
+    "release_ready": release_ready,
+    "blockers": blockers,
+}))
+PY
+)"
+
+if [[ -z "$FACTS" ]]; then
+  echo "release-readiness.sh: could not gather facts (python3+yaml required)" >&2
+  exit 2
+fi
+
+# --- git + compose facts computed in bash ------------------------------------
+GIT_DIRTY=0; GIT_DIFF_CLEAN=0
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  [[ -z "$(git -C "$ROOT" status --porcelain)" ]] && GIT_DIRTY=1
+  if git -C "$ROOT" diff --check --quiet 2>/dev/null; then GIT_DIFF_CLEAN=1; fi
+else
+  GIT_DIFF_CLEAN=1
+fi
+
+COMPOSE_OK=0; COMPOSE_FAILED=0; COMPOSE_SKIPPED=0
+if command -v docker >/dev/null 2>&1; then
+  for d in ai databases documentation testing web; do
+    if docker compose -f "$ROOT/compose/$d/compose.yml" config >/dev/null 2>&1; then
+      COMPOSE_OK=$((COMPOSE_OK+1))
+    else
+      COMPOSE_FAILED=$((COMPOSE_FAILED+1))
+    fi
+  done
+else
+  COMPOSE_SKIPPED=1
+fi
+
+if $JSON_MODE; then
+  python3 - "$FACTS" "$GIT_DIRTY" "$GIT_DIFF_CLEAN" "$COMPOSE_OK" "$COMPOSE_FAILED" "$COMPOSE_SKIPPED" <<'PY'
+import json, sys
+facts = json.loads(sys.argv[1])
+facts["git"] = {"clean": bool(int(sys.argv[2])), "diff_check_clean": bool(int(sys.argv[3]))}
+facts["compose"] = {"ok": int(sys.argv[4]), "failed": int(sys.argv[5]), "skipped": bool(int(sys.argv[6]))}
+print(json.dumps(facts, indent=2))
+PY
+  ready=$(python3 -c "import json,sys; print(json.loads(sys.argv[1])['release_ready'])" "$FACTS" 2>/dev/null || echo false)
+  [[ "$ready" == "True" || "$ready" == "true" ]]
+  exit $?
+fi
+
+python3 - "$FACTS" "$GIT_DIRTY" "$GIT_DIFF_CLEAN" "$COMPOSE_OK" "$COMPOSE_FAILED" "$COMPOSE_SKIPPED" <<'PY'
+import json, sys
+f = json.loads(sys.argv[1])
+git_clean = bool(int(sys.argv[2])); diff_clean = bool(int(sys.argv[3]))
+comp_ok = int(sys.argv[4]); comp_failed = int(sys.argv[5]); comp_skipped = bool(int(sys.argv[6]))
+
+def yn(b): return "yes" if b else "no"
+
+print("Release readiness report")
+print("=" * 52)
+sysinfo = f["platform"]
+print(f"1.  platform                    {sysinfo.get('id','?')} {sysinfo.get('release','?')} ({sysinfo.get('arch','?')}) "
+      f"release_supported={sysinfo.get('release_supported','?')} arch_supported={sysinfo.get('arch_supported','?')}")
+print(f"2.  required components         missing={f['required_missing']} (must be 0)")
+print(f"3.  optional components         missing={f['optional_missing']}")
+print(f"4.  disabled commercial apps    {', '.join(f['disabled_commercial']) if f['disabled_commercial'] else 'none (informational)'}")
+cp = f['checksum_policy']
+print(f"5.  checksum policy             mode={cp['mode']} missing={', '.join(cp['missing']) if cp['missing'] else 'none'}")
+drift = [(d['name'], d['status']) for d in f['version_drift'] if d['status'] != 'matching']
+print(f"6.  version drift               {', '.join(f'{n}={s}' for n, s in drift) if drift else 'all matching'}"
+      f"{' (update availability known only when checked)' if f.get('update_checked') else ''}")
+ci = f['ci']
+print(f"7.  CI workflow                 exists={yn(ci['exists'])} name={ci.get('name','?')} job={ci.get('job','?')} playbooks={len(ci.get('playbooks', []))}/4")
+if git_clean:
+    print(f"8.  compose                     ok={comp_ok} failed={comp_failed}{' (skipped: no docker)' if comp_skipped else ''}")
+else:
+    print(f"8.  compose                     docker present, ok={comp_ok} failed={comp_failed}")
+print(f"9.  git working tree            clean={yn(git_clean)} whitespace_ok={yn(diff_clean)}")
+print(f"10. local artifacts missing     {', '.join(f['local_artifacts_missing']) if f['local_artifacts_missing'] else 'none'}")
+print(f"11. login/logout required       {f['requires_new_login']}")
+print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth_pending'] else 'none (informational)'}")
+print("=" * 52)
+print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
+PY
+
+# Gate: exit non-zero when the report is not release-ready. Disabled Aseprite /
+# optional LDtk are intentionally NOT blockers.
+ready=$(python3 -c "import json,sys; print(json.loads(sys.argv[1])['release_ready'])" "$FACTS" 2>/dev/null || echo false)
+[[ "$ready" == "True" || "$ready" == "true" ]]
+exit $?

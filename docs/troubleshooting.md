@@ -46,10 +46,36 @@ instead of guessing a mirror URL. See `docs/packages.md`.
 
 Roles query `flatpak remote-info` before installing. **Required** apps fail
 provisioning if they are not on the remote; **optional** apps warn with a
-fallback hint and are skipped. Recheck the ID on Flathub and that the remote is
-added (`flatpak remote-add --if-not-exists flathub ...`). LDtk is intentionally
-optional because it is not on Flathub yet — use its official Linux build. See
-`docs/flatpak.md`.
+fallback hint and are skipped. Disabled apps (`enabled: false`) are never
+queried or installed — including Aseprite (commercial, opt-in) — so verify/doctor
+report them as `disabled`, not as missing. Recheck the ID on Flathub and that
+the remote is added (`flatpak remote-add --if-not-exists flathub ...`). LDtk is
+intentionally optional because it is not on Flathub yet — use its official Linux
+build. See `docs/flatpak.md`.
+
+## Provisioning fails on an unsupported Ubuntu release or architecture
+
+Only Ubuntu 24.04 (amd64) is supported by default. If your release or
+architecture is outside `supported_releases` / `supported_architectures`, the
+`base` role fails with an actionable message. For an intentional best-effort
+(unvalidated) run set `allow_unsupported_release: true` and/or
+`allow_unsupported_arch: true` in `group_vars/all.yml`; a prominent warning is
+printed. Never do this silently.
+
+## A pinned external tool is not the version I expected
+
+By default (`external_tool_version_mode: present`) provisioning never upgrades,
+downgrades, or reconciles — drift is only reported by `make doctor` /
+`make verify`. To reconcile, bump the version variable and set the mode to
+`pinned` or `upgrade` (or add the tool to its `*_update` list). See
+`docs/external-tools.md`.
+
+## `make preflight` fails
+
+`make preflight` is the no-change gate: platform, shell syntax, all four
+playbook syntax checks, pytest, profile-plan for base/developer/ai, Compose
+`config` (when Docker is present), and the external installer URL/checksum
+policy. Warnings (e.g. unsupported dev release) never fail it; `FAIL` lines do.
 
 ## Docker services will not start
 

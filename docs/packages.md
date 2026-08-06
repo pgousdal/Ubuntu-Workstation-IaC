@@ -1,7 +1,10 @@
 # Package policy
 
 Installed `apt` packages are grouped per profile. Every package goes through the
-shared `roles/apt_mgmt` mechanism, which queries `apt-cache show` first.
+shared `roles/apt_mgmt` mechanism, which queries `apt-cache show` first. The only
+raw-`apt` exceptions are the Docker official repository (`roles/docker`, whose
+packages are not in the Ubuntu archive) and the local-DEB Pinokio install
+(`roles/ai`); both are documented in their roles and audited by the tests.
 
 ## Required vs optional
 

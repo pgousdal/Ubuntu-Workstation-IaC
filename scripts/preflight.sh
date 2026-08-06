@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+#
+# preflight.sh - no-change validation to run before provisioning a machine.
+#
+# Checks (in order, all read-only — nothing is installed or modified):
+#   1. platform inspection (Ubuntu release/arch vs supported policy)
+#   2. shell syntax (bash -n)
+#   3. Ansible playbook syntax (all four playbooks)
+#   4. pytest suite
+#   5. profile-plan for sample profiles (base, developer, ai)
+#   6. Docker Compose config for every Compose project (when Docker present)
+#   7. external installer URL + checksum policy
+#
+# Exits non-zero when any FAIL step fails. Warnings never fail the run.
+#
+# Recommended phased sequence (see docs/testing.md):
+#   make preflight            # this script
+#   make integration-test     # containerized Ubuntu 24.04 checks
+#   make profile-plan PROFILE=base|developer|ai
+#   make dry-run
+#   make profile PROFILE=base  (then developer, ai, ... on the real machine)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$ROOT"
+
+failures=0
+
+step() { printf '\n== %s\n' "$1"; }
+ok()   { printf '   OK:   %s\n' "$1"; }
+warn() { printf '   WARN: %s\n' "$1"; }
+fail() { printf '   FAIL: %s\n' "$1"; failures=$((failures+1)); }
+
+# --- 1. platform inspection -------------------------------------------------
+step "1. Platform inspection"
+INV="$SCRIPT_DIR/tool_inventory.yml"
+if command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
+  read -r dist release arch \
+    <<<"$(python3 - "$INV" <<'PY'
+import sys, yaml
+inv = yaml.safe_load(open(sys.argv[1]))
+pl = inv.get("platform", {})
+print(' '.join(pl.get("supported_distributions", [])), ' '.join(pl.get("supported_releases", [])), ' '.join(pl.get("supported_architectures", [])))
+PY
+)"
+else
+  dist=""; release=""; arch=""
+fi
+
+cur_dist="other"; cur_rel="unknown"; cur_arch="$(uname -m)"
+if grep -qi '^ID=ubuntu' /etc/os-release 2>/dev/null; then cur_dist="ubuntu"; fi
+cur_rel="$(grep -oP 'VERSION_ID="\K[^"]+' /etc/os-release 2>/dev/null || echo unknown)"
+
+case " $dist " in *" $cur_dist "*) dist_ok=1 ;; *) dist_ok=0 ;; esac
+case " $release " in *" $cur_rel "*) rel_ok=1 ;; *) rel_ok=0 ;; esac
+case " $arch " in *" $cur_arch "*) arch_ok=1 ;; *) arch_ok=0 ;; esac
+
+printf '   Detected: %s (dist=%s release=%s arch=%s)\n' "$cur_dist" "$cur_dist" "$cur_rel" "$cur_arch"
+if [[ "$dist_ok" -eq 1 && "$rel_ok" -eq 1 && "$arch_ok" -eq 1 ]]; then
+  ok "platform is officially supported"
+else
+  warn "platform is NOT officially supported (supported: dist={$dist} release={$release} arch={$arch}); provisioning would need allow_unsupported_* overrides"
+fi
+
+# --- 2. shell syntax --------------------------------------------------------
+step "2. Shell syntax (bash -n)"
+if bash -n scripts/*.sh; then ok "all scripts pass bash -n"; else fail "bash -n found errors"; fi
+
+# --- 3. Ansible playbook syntax --------------------------------------------
+step "3. Ansible playbook syntax"
+for pb in workstation profile profile_plan verify; do
+  if ansible-playbook --syntax-check -i inventory/localhost.yml "playbooks/$pb.yml" >/dev/null 2>&1; then
+    ok "$pb.yml"
+  else
+    fail "$pb.yml"
+  fi
+done
+
+# --- 4. pytest --------------------------------------------------------------
+step "4. pytest suite"
+PYTEST_CMD=""
+if command -v python3 >/dev/null 2>&1 && python3 -m pytest --version >/dev/null 2>&1; then
+  PYTEST_CMD="python3 -m pytest"
+elif command -v pytest >/dev/null 2>&1 && pytest --version >/dev/null 2>&1; then
+  PYTEST_CMD="pytest"
+fi
+if [[ -n "$PYTEST_CMD" ]]; then
+  if $PYTEST_CMD -q >/dev/null 2>&1; then ok "pytest passed ($PYTEST_CMD)"; else fail "pytest failed ($PYTEST_CMD)"; fi
+else
+  warn "pytest not found; install pytest+pyyaml in an isolated venv and re-run"
+fi
+
+# --- 5. profile-plan samples ------------------------------------------------
+step "5. profile-plan samples (base, developer, ai)"
+for p in base developer ai; do
+  if ansible-playbook -i inventory/localhost.yml playbooks/profile_plan.yml -e "selected_profile=$p" >/dev/null 2>&1; then
+    ok "PROFILE=$p resolves"
+  else
+    fail "PROFILE=$p failed to resolve"
+  fi
+done
+
+# --- 6. Compose config ------------------------------------------------------
+step "6. Docker Compose config (when Docker present)"
+if command -v docker >/dev/null 2>&1; then
+  for d in ai databases documentation testing web; do
+    if docker compose -f "compose/$d/compose.yml" config >/dev/null 2>&1; then
+      ok "compose/$d"
+    else
+      fail "compose/$d"
+    fi
+  done
+else
+  warn "docker unavailable; skipping compose validation"
+fi
+
+# --- 7. external installer URL + checksum policy ----------------------------
+step "7. External installer URL + checksum policy"
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" <<'PY'
+import re, sys, yaml
+gv = yaml.safe_load(open(sys.argv[1]))
+checksum_policy = gv.get("checksum_policy", "")
+required = gv.get("external_checksums_required", False)
+if checksum_policy not in ("dev-warn", "release-warn", "strict-fail"):
+    print("   FAIL: checksum_policy has invalid value", checksum_policy); sys.exit(1)
+strict = required or checksum_policy == "strict-fail"
+tools = [
+    ("uv", gv.get("uv_checksum", ""), gv.get("uv_install_url", "")),
+    ("mise", gv.get("mise_checksum", ""), gv.get("mise_install_url", "")),
+    ("arduino-cli", gv.get("arduino_cli_checksum", ""), gv.get("arduino_cli_install_url", "")),
+]
+bad = False
+for name, checksum, url in tools:
+    if not url.startswith("https://github.com/"):
+        print(f"   FAIL: {name} URL is not an official github.com release: {url}"); bad = True
+    if strict and not checksum:
+        print(f"   FAIL: {name} has no checksum but policy is strict (checksum_policy={checksum_policy})"); bad = True
+if bad:
+    sys.exit(1)
+mode = "strict-fail" if strict else checksum_policy
+print(f"   OK: checksum_policy={mode}; all pinned external URLs are official github.com releases")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "external installer policy" ; else fail "external installer policy"; fi
+
+printf '\nPreflight complete: %d failure(s).\n' "$failures"
+[[ "$failures" -eq 0 ]]

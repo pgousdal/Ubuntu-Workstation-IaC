@@ -5,14 +5,47 @@ managed by **pinned** versions with an explicit update toggle. Every external
 installer is downloaded with `get_url` from an official release — never by
 piping a remote script into a shell, and never from an unofficial URL.
 
+## Version modes
+
+`external_tool_version_mode` in `group_vars/all.yml` controls when external
+channel binaries are reconciled on each run:
+
+| Mode | Behavior |
+| --- | --- |
+| `present` (default) | Install only if the binary is missing. Version drift is reported by doctor/verify but never actioned — **no downgrade, upgrade, or reconcile by default**. |
+| `pinned` | Additionally reinstall when the on-disk version does not match the pinned variable (reconciles to the pinned version). `make verify` fails on drift in this mode. |
+| `upgrade` | Resolve to the pinned version whenever it differs and honor the `*_update` toggles that force a refresh. |
+
+Adding a tool name to its `*_update` list (or flipping the boolean toggle)
+forces a reinstall at the pinned version regardless of mode.
+
 ## Policy
 
 For each external channel you must have:
 
 - a **pinned version variable** (explicit, bumped intentionally),
-- an optional **`*_update` toggle** (reinstall at the pinned version),
-- an optional **SHA-256 checksum** to verify the download,
+- an **`*_update` toggle** (default off),
+- an optional **SHA-256 checksum** for the download,
 - an **official source URL** (GitHub/upstream release channel).
+
+## Checksum policy
+
+Each `*_checksum` variable is empty by default. Values may be a bare
+`sha256` hex digest or already prefixed as `sha256:hex`; both are accepted and
+normalized to `sha256:hex` before `get_url` runs.
+
+`checksum_policy` (or `external_checksums_required: true`) controls what happens
+when a checksum is missing:
+
+| Mode | Behavior |
+| --- | --- |
+| `dev-warn` (default) | Warn that integrity is not verified; never fatal. Intended for local/dev runs. |
+| `release-warn` | Same warning, for non-strict release gates. |
+| `strict-fail` | **Fail before download/extract** when a required checksum is empty. Set this (or `external_checksums_required: true`) before releasing. |
+
+Never invent a checksum: add the real `sha256:hex` from the official release
+page for the pinned version. `make preflight` validates the checksum policy and
+that every external URL is an official `github.com` release.
 
 ## Channels
 
@@ -26,25 +59,20 @@ For each external channel you must have:
 | Claude Code | npm (as user) | `claude_code_version` | `claude_code_force_update` | opt-in toggle |
 | arduino-cli | GitHub release (`get_url`) | `arduino_cli_version` | `arduino_cli_update` | opt-in |
 
-## Present / pinned / upgrade semantics
-
-- **present**: the binary already exists at the expected location → skipped.
-- **pinned**: reinstalled at the configured version when the binary is missing
-  or the version string does not match.
-- **upgrade**: adding the tool to the `*_update` list (or the boolean update
-  toggle) forces a reinstall at the pinned version.
-
 Installs are performed as the workstation user, never with root-level
 `npm install -g`, and never by touching Ubuntu's system Python.
 
-## Checksums
+## Drift reporting
 
-Each `*_checksum` variable is empty by default (verification disabled). Set it
-to a `sha256:hex` to enforce integrity:
+`make doctor` and `make verify` report external-version state for uv, mise,
+Node.js and arduino-cli:
 
-```yaml
-uv_checksum: "sha256:0123abcd..."  # full sha256 hex
-```
+- `matching` — installed version equals the pin
+- `older` — installed is older than the pin (an update is available; this is
+  only known because the version was checked)
+- `newer` — installed is newer than the pin
+- `unknown` — installed but the version could not be parsed
+- missing — reported as `missing_required` / `missing_optional` like any tool
 
 ## Node tooling
 
@@ -57,4 +85,5 @@ policy avoids any system-global Node install.
 1. Pin a version and an official URL in `group_vars/all.yml`.
 2. Provide a `get_url` + extract + copy install path in the relevant role.
 3. Add a `*_update` toggle (default off).
-4. Add the binary to `scripts/tool_inventory.yml` so doctor/verify cover it.
+4. Add the binary to `scripts/tool_inventory.yml` (with `expected_version` and
+   `version_match` for versioned channels) so doctor/verify cover it.

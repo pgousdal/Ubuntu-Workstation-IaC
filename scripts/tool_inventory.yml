@@ -1,16 +1,31 @@
-# Single source of truth for installed-tool health checks.
+# Single source of truth for installed-tool health checks and platform policy.
 #
 # Consumed by:
 #   - scripts/doctor.sh   (human output and `--json`)
 #   - roles/verify/tasks  (Ansible verification)
+#   - scripts/preflight.sh / scripts/release-readiness.sh (platform + policy)
+#   - tests/test_repository.py (consistency with group_vars/all.yml)
 #
 # Each tool:  name, category (required | optional), command (exit 0 = present),
 # and optional known_paths (paths that, if they exist, mean the tool is present
 # but needs a new login session because PATH/group membership are not active).
 #
+# Versioned external channels (uv, mise, node, arduino-cli) also carry
+# expected_version (pinned in group_vars/all.yml) and version_match (regex
+# applied to the command output to extract the version). The CI suite asserts
+# expected_version matches the group_vars pin.
+#
 # Keep the node-install path in sync with `mise_node_version` in
 # group_vars/all.yml; the CI suite asserts this. Doctor/verify must stay aligned
 # with the roles that install each tool.
+
+# Platform policy. Must match the supported_* values in group_vars/all.yml
+# (CI asserts this). doctor.sh reports and, under release policy, fails when the
+# detected platform is outside these sets.
+platform:
+  supported_distributions: [Ubuntu]
+  supported_releases: ["24.04"]
+  supported_architectures: ["x86_64"]
 
 node_install_base: "$HOME/.local/share/mise/installs/node/22.23.2"
 tools:
@@ -19,9 +34,9 @@ tools:
   - {name: gh, category: required, command: "gh --version"}
   - {name: rg, category: required, command: "rg --version"}
   - {name: fdfind, category: required, command: "command -v fdfind"}
-  - {name: uv, category: required, command: "uv --version", known_paths: ["$HOME/.local/bin/uv"]}
-  - {name: mise, category: required, command: "mise --version", known_paths: ["$HOME/.local/bin/mise"]}
-  - {name: node, category: required, command: "node --version", known_paths: ["$HOME/.local/share/mise/shims/node"]}
+  - {name: uv, category: required, command: "uv --version", expected_version: "0.12.2", version_match: "uv \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/uv"]}
+  - {name: mise, category: required, command: "mise --version", expected_version: "2026.8.2", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/mise"]}
+  - {name: node, category: required, command: "node --version", expected_version: "22.23.2", version_match: "^v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/node"]}
   - {name: npm, category: required, command: "npm --version", known_paths: ["$HOME/.local/share/mise/shims/npm"]}
   - {name: pnpm, category: required, command: "pnpm --version", known_paths: ["$HOME/.local/share/mise/shims/pnpm"]}
   - {name: docker, category: required, command: "docker --version"}
@@ -34,6 +49,7 @@ tools:
   - {name: obs, category: required, command: "obs --version"}
   - {name: HandBrakeCLI, category: required, command: "HandBrakeCLI --version"}
   - {name: avrdude, category: required, command: "command -v avrdude"}
+  - {name: arduino-cli, category: optional, command: "arduino-cli version", expected_version: "1.5.1", version_match: "version:?\\s*\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/arduino-cli"]}
   - {name: codex, category: optional, command: "codex --version", known_paths: ["$HOME/.local/bin/codex", "$HOME/.local/share/mise/shims/codex"]}
   - {name: claude, category: optional, command: "claude --version", known_paths: ["$HOME/.local/bin/claude", "$HOME/.local/share/mise/shims/claude"]}
   - {name: gemini, category: optional, command: "gemini --version", known_paths: ["$HOME/.local/bin/gemini", "$HOME/.local/share/mise/shims/gemini"]}
@@ -41,3 +57,58 @@ tools:
   - {name: aider, category: optional, command: "aider --version", known_paths: ["$HOME/.local/bin/aider"]}
   - {name: mmdc, category: optional, command: "mmdc --version", known_paths: ["$HOME/.local/bin/mmdc", "$HOME/.local/share/mise/shims/mmdc"]}
   - {name: pinokio, category: optional, command: "command -v pinokio"}
+
+# Flatpak verification model. Mirrors the enriched *_flatpak_apps entries in
+# group_vars/all.yml (id, name, profile, enabled, required, license_sensitive,
+# fallback). CI asserts this section stays in sync with group_vars. doctor.sh
+# and the verify role classify each app:
+#   installed_required | installed_optional
+#   missing_required   | missing_optional
+#   disabled           | license_sensitive_opt_in
+#   unavailable_on_remote | unsupported_on_platform
+flatpaks:
+  - id: org.godotengine.Godot
+    name: Godot Engine
+    profile: gamedev
+    enabled: true
+    required: true
+    license_sensitive: false
+  - id: org.godotengine.GodotSharp
+    name: Godot Mono (.NET)
+    profile: gamedev
+    enabled: true
+    required: false
+    license_sensitive: false
+    fallback: "Community-maintained unofficial Flathub build (.NET SDK integration is not guaranteed); see docs/flatpak.md and docs/godot-dialogic.md"
+  - id: org.renpy.RenPy
+    name: Ren'Py
+    profile: gamedev
+    enabled: true
+    required: true
+    license_sensitive: false
+  - id: io.ldtk.LDtk
+    name: LDtk
+    profile: gamedev
+    enabled: true
+    required: false
+    license_sensitive: false
+    fallback: "LDtk has no Flathub package yet (deepnight/ldtk#625); use the official Linux build from https://ldtk.io/download/"
+  - id: org.aseprite.Aseprite
+    name: Aseprite
+    profile: pixelart
+    enabled: false
+    required: false
+    license_sensitive: true
+    fallback: "Commercial license required; set enabled: true to opt in. Free alternatives: LibreSprite and Pixelorama are installed by the pixelart profile."
+  - id: com.github.libresprite.LibreSprite
+    name: LibreSprite
+    profile: pixelart
+    enabled: true
+    required: true
+    license_sensitive: false
+  - id: com.orama_interactive.Pixelorama
+    name: Pixelorama
+    profile: pixelart
+    enabled: true
+    required: true
+    license_sensitive: false

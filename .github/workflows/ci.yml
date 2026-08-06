@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  validate:
+  static-validation:
+    name: Static validation
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -25,7 +26,7 @@ jobs:
       - name: Shell syntax check
         run: bash -n scripts/*.sh
 
-      - name: Ansible playbook syntax check
+      - name: Ansible playbook syntax check (all four playbooks)
         run: |
           ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/workstation.yml
           ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/profile.yml
@@ -41,6 +42,31 @@ jobs:
             echo "== compose/$d"
             docker compose -f compose/$d/compose.yml config >/dev/null
           done
+
+      - name: Preflight (platform, external URL + checksum policy)
+        run: ./scripts/preflight.sh
+
+      - name: Newline-at-EOF check
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          root = Path(".")
+          bad = []
+          for p in root.rglob("*"):
+              if not p.is_file() or ".git" in p.parts or ".pytest_cache" in p.parts:
+                  continue
+              try:
+                  b = p.read_bytes()
+              except (OSError, UnicodeDecodeError):
+                  continue
+              if b and not b.endswith(b"\n"):
+                  bad.append(str(p))
+              elif b.endswith(b"\n\n"):
+                  bad.append(str(p) + " (trailing blank lines)")
+          if bad:
+              raise SystemExit("not ending in exactly one newline: " + ", ".join(bad))
+          print("all text files end with a single newline")
+          EOF
 
       - name: Whitespace check
         run: git diff --check

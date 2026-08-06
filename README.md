@@ -1,5 +1,7 @@
 # Ubuntu Workstation IaC
 
+[![CI](https://github.com/pgousdal/Ubuntu-Workstation-IaC/actions/workflows/ci.yml/badge.svg)](https://github.com/pgousdal/Ubuntu-Workstation-IaC/actions/workflows/ci.yml)
+
 Reproducible Ubuntu workstation provisioning for software development, AI-assisted
 coding, game development, visual novels, retro emulation, graphics, audio, video,
 and embedded systems — driven by Ansible.
@@ -11,8 +13,10 @@ Compose and are stopped when not needed.
 ## Supported platforms
 
 - Ubuntu 24.04 LTS (amd64) — primary, validated target
-- Other Ubuntu LTS lines are accepted with a warning but not formally covered
-- Other architectures fail unless `allow_unsupported_arch: true` (best-effort)
+- Other Ubuntu LTS lines **fail** unless `allow_unsupported_release: true`
+  (best-effort, unvalidated)
+- Other architectures **fail** unless `allow_unsupported_arch: true`
+  (best-effort)
 - arm64 installers are provided by uv/mise where the vendor ships them, but amd64
   is the only architecture that is validated here
 
@@ -81,13 +85,30 @@ fails with actionable messages on unsupported systems, and is safe to re-run.
 ## Validate before shipping
 
 ```bash
-make check            # syntax + pytest + compose (if docker present) + diff
-make check-compose    # docker compose config for every Compose project
-make verify           # verify required components are installed (non-zero on failure)
-make doctor           # scripted health check (non-zero on required missing)
-make doctor-json      # deterministic machine-readable JSON health check
-make integration-test # safe, containerized Ubuntu 24.04 integration checks
+make preflight         # no-change gate: platform, syntax, pytest, profile-plan,
+                       # compose, external URL/checksum policy (never modifies the host)
+make check             # syntax + pytest + compose (if docker present) + diff
+make check-compose     # docker compose config for every Compose project
+make verify            # verify required components are installed (non-zero on failure)
+make doctor            # scripted health check (non-zero on required missing)
+make doctor-json       # deterministic machine-readable JSON health check
+make integration-test  # safe, containerized Ubuntu 24.04 integration checks
+make release-readiness # 12-point release readiness report (--json for machine-readable)
 ```
+
+Recommended phased sequence before applying anything to a real machine:
+
+```bash
+make preflight
+make integration-test
+make profile-plan PROFILE=base     # then developer, ai, ...
+make dry-run
+make profile PROFILE=base          # only after the gates above pass
+make verify
+```
+
+`make apply` (the union of all profiles) is only recommended after each profile
+has been validated individually.
 
 Dry-run without touching the machine:
 
@@ -132,14 +153,24 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
 - `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
 - `mise` manages Node.js; `pnpm` is enabled through Corepack.
 - No `sudo npm install -g`; all Node tooling installs as the workstation user.
+- Ubuntu system Python is never modified.
+- `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
+- `mise` manages Node.js; `pnpm` is enabled through Corepack.
+- No `sudo npm install -g`; all Node tooling installs as the workstation user.
 - External installers (uv, mise, arduino-cli) are downloaded with `get_url` from
   pinned official GitHub releases, never via `curl | sh`.
-- Provider versions are pinned via variables (see `group_vars/all.yml`) and have
-  a documented update policy.
+- External version policy: `present` by default (no downgrade/upgrade/reconcile);
+  drift is reported, never actioned. `pinned`/`upgrade` modes reconcile. See
+  `docs/external-tools.md`.
+- External checksum policy: `sha256:hex` integrity checks, `dev-warn` default;
+  `strict-fail` (or `external_checksums_required: true`) before releasing.
+- Platform policy: only Ubuntu 24.04 (amd64) is supported by default; other
+  releases/architectures fail unless `allow_unsupported_*` is explicitly set.
 - The workstation user/home are resolved from the account database, never
   assumed; provisioning refuses to run as root.
 - Packages and Flatpaks use a **required-fail / optional-warn** availability
-  model (no silent installs).
+  model (no silent installs). Commercial/license-sensitive apps (e.g. Aseprite)
+  are opt-in and disabled by default.
 - Permanent databases are not installed natively.
 - SDR software is excluded.
 - Dialogic is project-scoped (see below).
@@ -162,6 +193,12 @@ Pinned binaries:
 | arduino-cli | GitHub release (get_url) | `arduino_cli_version` | `arduino_cli_update` |
 
 Add names to `*_update` lists (or bump the version) to upgrade on the next run.
+The default `external_tool_version_mode: present` never upgrades/downgrades on
+its own — drift is reported by `make doctor` / `make verify`. Use `pinned` or
+`upgrade` to reconcile. Checksum policy: `sha256:hex` verification with
+`dev-warn` by default; set `checksum_policy: strict-fail` (or
+`external_checksums_required: true`) before releasing. See
+[`docs/external-tools.md`](docs/external-tools.md).
 
 ## License
 

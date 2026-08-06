@@ -4,12 +4,36 @@
     file: "{{ playbook_dir }}/../scripts/tool_inventory.yml"
     name: tool_inventory
 
-- name: Build verification PATH
+- name: Build verification PATH and tool lists
   ansible.builtin.set_fact:
     verify_path: "{{ workstation_home }}/.local/bin:{{ workstation_home }}/.local/share/mise/shims:{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin:/usr/bin:/bin"
     verify_required: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | map(attribute='command') | list }}"
     verify_optional: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'optional') | map(attribute='command') | list }}"
+    verify_versioned: "{{ tool_inventory['tools'] | selectattr('expected_version', 'defined') | list }}"
 
+# ---------------------------------------------------------------------------
+# Platform report (best-effort; the base role and doctor.sh enforce the policy)
+# ---------------------------------------------------------------------------
+- name: Detect platform for the verification report
+  ansible.builtin.set_fact:
+    verify_distribution: "{{ (ansible_facts | default({})).get('distribution', 'unknown') }}"
+    verify_release: "{{ (ansible_facts | default({})).get('distribution_version', 'unknown') }}"
+    verify_arch: "{{ (ansible_facts | default({})).get('architecture', 'unknown') }}"
+
+- name: Compute platform support status
+  ansible.builtin.set_fact:
+    verify_platform_supported: >-
+      {{ (verify_distribution in tool_inventory['platform']['supported_distributions'])
+         and (verify_release in tool_inventory['platform']['supported_releases'])
+         and (verify_arch in tool_inventory['platform']['supported_architectures']) }}
+
+- name: Report platform status
+  ansible.builtin.debug:
+    msg: "[platform] {{ verify_distribution }} {{ verify_release }} ({{ verify_arch }}) => {{ 'supported' if verify_platform_supported else 'unsupported (best-effort)' }}"
+
+# ---------------------------------------------------------------------------
+# Tool command checks
+# ---------------------------------------------------------------------------
 - name: Run required verification commands
   ansible.builtin.shell: |
     {{ item }}
@@ -40,6 +64,48 @@
   changed_when: false
   failed_when: false
 
+# ---------------------------------------------------------------------------
+# Versioned external channels (uv, mise, node, arduino-cli): report drift.
+# Full newer/older classification is provided by doctor.sh; here we report
+# matching vs drift and, under external_tool_version_mode=pinned, fail on drift.
+# ---------------------------------------------------------------------------
+- name: Run version checks for pinned external channels
+  ansible.builtin.shell: |
+    out="$(bash -lc '{{ item.command }}' 2>/dev/null)" || out=""
+    v="$(printf '%s' "$out" | grep -oP '{{ item.version_match }}' | head -n1)"
+    printf '%s|%s' '{{ item.name }}' "$v"
+  args:
+    executable: /bin/bash
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ verify_path }}"
+  loop: "{{ verify_versioned }}"
+  register: verify_versioned_results
+  changed_when: false
+  failed_when: false
+
+- name: Report versioned channel drift
+  ansible.builtin.debug:
+    msg: >-
+      [version] {{ item.item.name }} => installed
+      '{{ (item.stdout | split('|'))[1] | default('(not detected)') }}'
+      (expected {{ item.item.expected_version }}) —
+      {{ 'matching' if (item.stdout | split('|'))[1] == item.item.expected_version else 'drift' }}
+  loop: "{{ verify_versioned_results.results }}"
+
+- name: Collect pinned channel drift
+  ansible.builtin.set_fact:
+    verify_versioned_drift: "{{ (verify_versioned_drift | default([])) + [item.item.name] }}"
+  loop: "{{ verify_versioned_results.results }}"
+  when: (item.stdout | split('|'))[1] != item.item.expected_version
+
+# ---------------------------------------------------------------------------
+# Flatpak verification with the 8-classification model:
+# installed_required | installed_optional | missing_required | missing_optional |
+# disabled | unavailable_on_remote | unsupported_on_platform | license_sensitive_opt_in
+# ---------------------------------------------------------------------------
 - name: List installed Flatpak applications
   ansible.builtin.command: flatpak list --system --app --columns=application
   become: true
@@ -47,6 +113,63 @@
   failed_when: false
   register: flatpak_list
 
+- name: Query Flatpak availability on the remote (best-effort)
+  ansible.builtin.command:
+    argv: [flatpak, remote-info, --system, "{{ flatpak_remote }}", "{{ item.id }}"]
+  become: true
+  changed_when: false
+  failed_when: false
+  loop: "{{ tool_inventory['flatpaks'] }}"
+  register: flatpak_remote_checks
+  when: flatpak_list.rc == 0
+
+- name: Build Flatpak remote-availability map
+  ansible.builtin.set_fact:
+    verify_flatpak_on_remote: "{{ (verify_flatpak_on_remote | default({})) | combine({item.item.id: (item.rc == 0)}) }}"
+  loop: "{{ flatpak_remote_checks.results }}"
+  when: flatpak_list.rc == 0
+
+- name: Classify each Flatpak application
+  ansible.builtin.set_fact:
+    verify_flatpak_classified: >-
+      {{
+        (verify_flatpak_classified | default([])) +
+        [{
+          'id': item.id,
+          'name': item.name | default(item.id),
+          'required': item.required,
+          'enabled': item.enabled,
+          'fallback': item.fallback | default(''),
+          'status': 'disabled'
+            if (not item.enabled)
+            else 'unsupported_on_platform'
+            if (flatpak_list.rc != 0)
+            else 'installed_required' if (item.required and item.id in flatpak_list.stdout_lines)
+            else 'installed_optional' if ((not item.required) and item.id in flatpak_list.stdout_lines)
+            else 'license_sensitive_opt_in'
+            if item.license_sensitive
+            else 'unavailable_on_remote'
+            if (not (verify_flatpak_on_remote | default({})).get(item.id))
+            else ('missing_required' if item.required else 'missing_optional')
+        }]
+      }}
+  loop: "{{ tool_inventory['flatpaks'] }}"
+
+- name: Report Flatpak application status (8-classification model)
+  ansible.builtin.debug:
+    msg: >-
+      [flatpak] {{ item.name }} ({{ item.id }}) => {{ item.status }}
+      {% if item.status in ['missing_optional', 'unavailable_on_remote', 'disabled', 'license_sensitive_opt_in'] and item.fallback %} —
+      {{ item.fallback }}{% endif %}
+  loop: "{{ verify_flatpak_classified }}"
+
+- name: Collect missing required Flatpaks
+  ansible.builtin.set_fact:
+    verify_missing_flatpaks: "{{ verify_flatpak_classified | selectattr('status', 'equalto', 'missing_required') | map(attribute='id') | list }}"
+
+# ---------------------------------------------------------------------------
+# Reports and failures
+# ---------------------------------------------------------------------------
 - name: Report required verification results
   ansible.builtin.debug:
     msg: "[required] {{ item.item }} => {{ 'OK' if item.rc == 0 else 'MISSING' }}"
@@ -57,11 +180,6 @@
     msg: "[optional] {{ item.item }} => {{ 'OK' if item.rc == 0 else 'missing (optional, not fatal)' }}"
   loop: "{{ verify_optional_results.results }}"
 
-- name: Report Flatpak application status
-  ansible.builtin.debug:
-    msg: "[flatpak] {{ item }} => {{ 'OK' if item in flatpak_list.stdout_lines else 'missing (optional, not fatal)' }}"
-  loop: "{{ verify_flatpak_apps }}"
-
 - name: Collect missing required components
   ansible.builtin.set_fact:
     verify_missing_required: "{{ verify_required_results.results | selectattr('rc', 'ne', 0) | map(attribute='item') | list }}"
@@ -71,6 +189,16 @@
     msg: "Required components missing or broken: {{ verify_missing_required | join(', ') }}. Re-run provisioning for the affected profile(s)."
   when: verify_missing_required | length > 0
 
+- name: Fail when required Flatpaks are missing
+  ansible.builtin.fail:
+    msg: "Required Flatpaks missing: {{ verify_missing_flatpaks | join(', ') }}. Re-run provisioning for the affected profile(s)."
+  when: verify_missing_flatpaks | length > 0
+
+- name: Fail on pinned-version drift when external_tool_version_mode is pinned
+  ansible.builtin.fail:
+    msg: "Pinned external channel drift detected under external_tool_version_mode 'pinned': {{ verify_versioned_drift | join(', ') }}. Re-run the relevant role or set external_tool_version_mode: present."
+  when: external_tool_version_mode == 'pinned' and (verify_versioned_drift | default([])) | length > 0
+
 - name: Verification summary
   ansible.builtin.debug:
-    msg: "Verification passed: all {{ verify_required | length }} required checks OK. Optional tools reported above are not fatal."
+    msg: "Verification passed: all {{ verify_required | length }} required checks OK. Optional tools and optional Flatpaks reported above are not fatal."

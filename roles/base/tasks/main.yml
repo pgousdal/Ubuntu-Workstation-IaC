@@ -12,10 +12,22 @@
     fail_msg: "This playbook is validated for architectures: {{ supported_architectures | join(', ') }}. Detected: {{ ansible_facts.architecture }}. Set allow_unsupported_arch: true only for intentional best-effort (unvalidated) runs."
   when: not allow_unsupported_arch
 
-- name: Report unsupported release warning
+- name: Warn prominently when overriding the unsupported-architecture guard
   ansible.builtin.debug:
-    msg: "Ubuntu {{ ansible_facts.distribution_version }} is not in the supported release list ({{ supported_releases | join(', ') }}). Provisioning continues, but it is not validated upstream."
-  when: ansible_facts.distribution_major_version not in supported_releases
+    msg: "ALLOWING UNSUPPORTED ARCHITECTURE {{ ansible_facts.architecture }} (allow_unsupported_arch: true). This run is best-effort and unvalidated; uv/mise installer archives may not exist for this platform."
+  when: allow_unsupported_arch
+
+- name: Assert supported release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution_version in supported_releases
+    fail_msg: "Ubuntu {{ ansible_facts.distribution_version }} is not in the supported release list ({{ supported_releases | join(', ') }}). This playbook is only validated on {{ supported_releases | join(', ') }}. Set allow_unsupported_release: true only for intentional best-effort (unvalidated) runs."
+  when: not allow_unsupported_release
+
+- name: Warn prominently when overriding the unsupported-release guard
+  ansible.builtin.debug:
+    msg: "ALLOWING UNSUPPORTED RELEASE Ubuntu {{ ansible_facts.distribution_version }} (allow_unsupported_release: true). Provisioning is best-effort and unvalidated upstream; package names and versions may differ."
+  when: allow_unsupported_release
 
 - name: Update APT cache
   ansible.builtin.apt:
