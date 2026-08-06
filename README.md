@@ -49,6 +49,7 @@ make profile PROFILE=embedded
 make profile PROFILE=documentation
 make profile PROFILE=networking
 make profile PROFILE=docker
+make profile PROFILE=office
 ```
 
 The `workstation.yml` playbook installs the union of all profiles.
@@ -92,6 +93,7 @@ make check-compose     # docker compose config for every Compose project
 make verify            # verify required components are installed (non-zero on failure)
 make doctor            # scripted health check (non-zero on required missing)
 make doctor-json       # deterministic machine-readable JSON health check
+make verify-profile PROFILE=office   # scope verification to a single profile
 make integration-test  # safe, containerized Ubuntu 24.04 integration checks
 make release-readiness # 12-point release readiness report (--json for machine-readable)
 ```
@@ -149,10 +151,6 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
 
 ## Design rules
 
-- Ubuntu system Python is never modified.
-- `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
-- `mise` manages Node.js; `pnpm` is enabled through Corepack.
-- No `sudo npm install -g`; all Node tooling installs as the workstation user.
 - Ubuntu system Python is never modified.
 - `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
 - `mise` manages Node.js; `pnpm` is enabled through Corepack.

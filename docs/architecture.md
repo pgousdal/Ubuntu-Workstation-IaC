@@ -12,7 +12,8 @@ through a dependency model in `group_vars/all.yml` (`profile_roles`).
 | `roles/base/` | Platform guards, apt foundation, git-lfs, Flathub remote |
 | `roles/apt_mgmt/` | Shared package-availability mechanism (required fail / optional warn) |
 | `roles/flatpak_mgmt/` | Shared typed-Flatpak availability mechanism |
-| `roles/*/` | Feature roles (developer, ai, gamedev, embedded, ...) |
+| `roles/profile_state/` | Records applied profiles for profile-scoped verification |
+| `roles/*/` | Feature roles (developer, ai, gamedev, embedded, office, ...) |
 | `group_vars/all.yml` | Single source of truth for variables, profiles, pinned versions |
 | `scripts/` | `bootstrap.sh`, `doctor.sh`, `integration-test.sh`, and `tool_inventory.yml` |
 | `compose/` | Disposable development services (containers only) |
@@ -28,9 +29,29 @@ through a dependency model in `group_vars/all.yml` (`profile_roles`).
   role plan without applying anything. Use with `make profile-plan PROFILE=x`.
 - **verify.yml** — runs the shared tool inventory from `scripts/tool_inventory.yml`
   as the workstation user; non-zero when any required component is missing.
+- **profile_state** (role, invoked at the end of `profile.yml` and
+  `workstation.yml`) — writes a user-owned, atomic manifest
+  (`~/.local/state/ubuntu-workstation-iac/profiles.yml`, `version: 1` +
+  `profiles:`) that records every profile actually applied. The union is
+  additive, so re-running or extending a profile never forgets earlier
+  installs. `doctor.sh` and `verify` read this manifest to scope expectations;
+  delete the file to reset the expected scope to `base`.
 
 All playbooks load `group_vars/all.yml` explicitly via `vars_files` so variables
 resolve independently of working-directory discovery.
+
+## Profile-scoped verification
+
+`verify` and `doctor` classify a required component as:
+
+- a hard requirement only when one of its owning profiles is in scope
+  (explicit `verify_scope_profiles`/`--profile`, else the manifest, else
+  `base`), and
+- `not_in_scope` (never fatal) when its owning profiles have not been applied.
+
+The scope resolution lives in `roles/verify/tasks/main.yml` and
+`scripts/doctor.sh` (`resolve_profiles`, `profile_in_scope`); both consume the
+same `scripts/tool_inventory.yml` `profiles:` tags.
 
 ## Identity resolution
 

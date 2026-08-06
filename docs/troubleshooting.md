@@ -34,14 +34,6 @@ Only the static gates run: `make check`, `make check-compose`, and Ansible
 syntax checks. Full provisioning and `make dry-run` need interactive sudo or
 reserved passwordless sudo.
 
-## A package is not available on this Ubuntu release
-
-The shared `roles/apt_mgmt` mechanism checks `apt-cache` first. **Required**
-packages fail provisioning with the package name and release; **optional**
-packages warn and are skipped. If a package is genuinely absent on your release,
-add a documented opt-in path (local artifact or pinned official `get_url`)
-instead of guessing a mirror URL. See `docs/packages.md`.
-
 ## A Flatpak app is skipped or provisioning fails
 
 Roles query `flatpak remote-info` before installing. **Required** apps fail
@@ -69,6 +61,16 @@ downgrades, or reconciles — drift is only reported by `make doctor` /
 `make verify`. To reconcile, bump the version variable and set the mode to
 `pinned` or `upgrade` (or add the tool to its `*_update` list). See
 `docs/external-tools.md`.
+
+## doctor / verify report a tool as `not_in_scope`
+
+`not_in_scope` means the tool's owning profile has **not** been applied on this
+machine, so it is correctly not a hard requirement. It is never fatal. The
+applied profiles come from `~/.local/state/ubuntu-workstation-iac/profiles.yml`
+(written at the end of every successful `profile`/`workstation` run), or from an
+explicit `--profile=X` / `make verify-profile PROFILE=X`. If the scope looks
+wrong, re-run the profile (or delete the manifest to reset the expected scope to
+`base`).
 
 ## `make preflight` fails
 

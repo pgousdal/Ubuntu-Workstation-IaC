@@ -5,66 +5,108 @@
 # Tool, Flatpak, and platform policy are read from scripts/tool_inventory.yml
 # (the single source of truth shared with the Ansible `verify` role and the
 # release-readiness/preflight scripts). Exit code is non-zero when any
-# *required* component is missing, a required Flatpak is missing, or a tool is
-# only reachable after a new login. Optional tools, optional Flatpaks, and
-# disabled license-sensitive apps are reported but never fatal.
+# *expected* required component is missing, a required Flatpak is missing, or a
+# tool is only reachable after a new login. Optional tools, optional Flatpaks,
+# and disabled license-sensitive apps are reported but never fatal.
+#
+# Verification scope: doctor checks a tool/app as required only when one of its
+# owning profiles has been applied. The applied profiles come from the profile
+# state manifest written by roles/profile_state
+# (~/.local/state/ubuntu-workstation-iac/profiles.yml); `--profile=X` overrides
+# the scope to a single profile; with no state file the scope defaults to
+# `base`. Components whose profile has not been applied are reported as
+# `not_in_scope` and are never fatal.
 #
 # Classifications:
 #   tools (command)     installed | requires_new_login | missing_required |
-#                       missing_optional
+#                       missing_optional | not_in_scope
 #   tools (versioned)   matching | older | newer | unknown | missing_required |
-#                       missing_optional        (uv, mise, node, arduino-cli)
+#                       missing_optional | not_in_scope  (uv, mise, node, arduino-cli)
 #   auth                authenticated | auth_missing   (informational)
 #   flatpaks            installed_required | installed_optional |
 #                       missing_required | missing_optional | disabled |
 #                       unavailable_on_remote | unsupported_on_platform |
-#                       license_sensitive_opt_in
+#                       license_sensitive_opt_in | not_in_scope
 #   platform            supported | unsupported (best-effort; never fatal)
 #
 # Usage:
 #   ./scripts/doctor.sh              human-readable output
 #   ./scripts/doctor.sh --json      deterministic machine-readable JSON
+#   ./scripts/doctor.sh --profile=X  scope expectations to profile X
+#   ./scripts/doctor.sh --json --profile=X
 set -uo pipefail
 
 JSON_MODE=false
-if [[ "${1:-}" == "--json" ]]; then
-  JSON_MODE=true
-elif [[ -n "${1:-}" ]]; then
-  echo "Unknown option: $1 (usage: $0 [--json])" >&2
-  exit 2
-fi
+PROFILE_SCOPE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --json) JSON_MODE=true; shift ;;
+    --profile=*) PROFILE_SCOPE="${1#--profile=}"; shift ;;
+    --profile) PROFILE_SCOPE="$2"; shift 2 ;;
+    -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1 (usage: $0 [--json] [--profile=X])" >&2; exit 2 ;;
+  esac
+done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="$SCRIPT_DIR/tool_inventory.yml"
+STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/profiles.yml"
 
 export HOME_VALUE="${HOME:-}"
 export HOME_BIN="$HOME_VALUE/.local/bin"
 export MISE_SHIMS="$HOME_VALUE/.local/share/mise/shims"
 
-# Parse tool_inventory.yml into TAB-delimited lines.
-# Tools:  TOOL<tab>name<tab>category<tab>command<tab>known_paths<tab>expected_version<tab>version_match
-# Flatpak: FLATPAK<tab>id<tab>name<tab>profile<tab>enabled<tab>required<tab>license_sensitive<tab>fallback
-# Platform: PLATFORM<tab>distros<tab>releases<tab>arches
+# Parse tool_inventory.yml into '|'-delimited lines. A '|' delimiter (non-IFS
+# whitespace) preserves empty fields across the read loop.
+# Tools:  TOOL|name|category|command|known_paths|expected_version|version_match|profiles
+# Flatpak: FLATPAK|id|name|profile|enabled|required|license_sensitive|fallback
+# Platform: PLATFORM|distros|releases|arches
 load_inventory() {
   if command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
     python3 - "$INVENTORY" <<'PY'
 import sys, yaml
 inv = yaml.safe_load(open(sys.argv[1]))
+def s(x):
+    return str(x or "").replace("\t", " ").replace("\n", " ").replace("|", " ")
 for t in inv.get("tools", []):
     kp = ";".join(t.get("known_paths", []))
-    ev = str(t.get("expected_version", ""))
-    vm = t.get("version_match", "")
-    print(f"TOOL\t{t['name']}\t{t['category']}\t{t['command']}\t{kp}\t{ev}\t{vm}")
+    print(f"TOOL|{s(t['name'])}|{s(t['category'])}|{s(t['command'])}|{s(kp)}|{s(t.get('expected_version',''))}|{s(t.get('version_match',''))}|{','.join(t.get('profiles', []))}")
 for f in inv.get("flatpaks", []):
-    fb = (f.get("fallback") or "").replace("\t", " ").replace("\n", " ")
-    print(f"FLATPAK\t{f['id']}\t{f.get('name', f['id'])}\t{f.get('profile', '')}\t{int(f.get('enabled', True))}\t{int(f.get('required', False))}\t{int(f.get('license_sensitive', False))}\t{fb}")
+    print(f"FLATPAK|{s(f['id'])}|{s(f.get('name', f['id']))}|{s(f.get('profile',''))}|{int(f.get('enabled', True))}|{int(f.get('required', False))}|{int(f.get('license_sensitive', False))}|{s(f.get('fallback',''))}")
 pl = inv.get("platform", {})
-print(f"PLATFORM\t{','.join(pl.get('supported_distributions', []))}\t{','.join(pl.get('supported_releases', []))}\t{','.join(pl.get('supported_architectures', []))}")
+print(f"PLATFORM|{','.join(pl.get('supported_distributions', []))}|{','.join(pl.get('supported_releases', []))}|{','.join(pl.get('supported_architectures', []))}")
 PY
   else
     echo "doctor.sh: python3+yaml not available; inventory not loaded (see make check / docs)." >&2
     return 0
   fi
+}
+
+# Resolve the profiles whose requirements apply. Priority: explicit --profile,
+# then the profile state manifest (roles/profile_state), then `base` (so a
+# machine with no manifest still validates its base requirements).
+resolve_profiles() {
+  python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$STATE_FILE" "${PROFILE_SCOPE:-}" <<'PY'
+import os, sys, yaml
+gv = yaml.safe_load(open(sys.argv[1]))
+profile_roles = gv.get("profile_roles", {})
+state_file, scope = sys.argv[2], sys.argv[3]
+if scope:
+    selected = [scope]
+elif state_file and os.path.exists(state_file):
+    try:
+        selected = yaml.safe_load(open(state_file)).get("profiles", []) or []
+    except Exception:
+        selected = []
+else:
+    selected = ["base"]
+out = set()
+for p in selected:
+    for r in profile_roles.get(p, []):
+        if r in profile_roles:
+            out.add(r)
+print(",".join(sorted(out)))
+PY
 }
 
 # Normalize a version comparison to a bash string comparator (<, =, >).
@@ -85,6 +127,18 @@ rows_msg=()
 
 expand_home() { printf '%s' "${1//\$HOME/$HOME}"; }
 
+# True when at least one comma-separated profile is part of the resolved scope.
+profile_in_scope() {
+  local profiles="$1" p
+  [[ -z "$profiles" ]] && return 0      # no profile attribution → global
+  for p in ${profiles//,/ }; do
+    case ",$RESOLVED_PROFILES," in
+      *",$p,"*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
 # Detect platform (best-effort; never fatal here).
 detect_platform() {
   local dist="unknown" release="unknown" arch="unknown"
@@ -99,8 +153,8 @@ detect_platform() {
 }
 
 run_tool_checks() {
-  local name category cmd known_paths expected vm out login p st
-  while IFS=$'\t' read -r name category cmd known_paths expected vm; do
+  local name category cmd known_paths expected vm profiles out login p st
+  while IFS=$'|' read -r name category cmd known_paths expected vm profiles; do
     [[ -z "$name" ]] && continue
     out=""
     if bash -lc "$cmd" >/dev/null 2>&1; then
@@ -139,6 +193,11 @@ run_tool_checks() {
       rows_msg+=("$name|")
       continue
     fi
+    if ! profile_in_scope "$profiles"; then
+      rows_status+=("$name|not_in_scope")
+      rows_msg+=("$name|profile(s) not applied (${profiles})")
+      continue
+    fi
     if [[ "$category" == "required" ]]; then
       missing_required=$((missing_required+1))
       rows_status+=("$name|missing_required")
@@ -157,7 +216,7 @@ run_flatpak_checks() {
     available=1
     mapfile -t installed_list < <(flatpak list --system --app --columns=application 2>/dev/null)
   fi
-  while IFS=$'\t' read -r id name profile enabled required license fb; do
+  while IFS=$'|' read -r id name profile enabled required license fb; do
     [[ -z "$id" ]] && continue
     if [[ "$enabled" == "0" ]]; then
       rows_status+=("$id|disabled")
@@ -190,9 +249,14 @@ run_flatpak_checks() {
       rows_status+=("$id|unavailable_on_remote")
       rows_msg+=("$id|not on remote${fb:+; $fb}")
     elif [[ "$required" == "1" ]]; then
-      missing_required=$((missing_required+1))
-      rows_status+=("$id|missing_required")
-      rows_msg+=("$id|required Flatpak not installed")
+      if profile_in_scope "$profile"; then
+        missing_required=$((missing_required+1))
+        rows_status+=("$id|missing_required")
+        rows_msg+=("$id|required Flatpak not installed")
+      else
+        rows_status+=("$id|not_in_scope")
+        rows_msg+=("$id|profile '$profile' not applied")
+      fi
     else
       missing_optional=$((missing_optional+1))
       rows_status+=("$id|missing_optional")
@@ -206,18 +270,18 @@ run_flatpak_checks() {
 TMP_TOOLS="$(mktemp)"; TMP_FLATPAKS="$(mktemp)"; TMP_PLATFORM="$(mktemp)"
 trap 'rm -f "$TMP_TOOLS" "$TMP_FLATPAKS" "$TMP_PLATFORM"' EXIT
 while IFS= read -r line; do
-  case "${line%%$'\t'*}" in
-    TOOL)     printf '%s\n' "${line#TOOL$'\t'}" >> "$TMP_TOOLS" ;;
-    FLATPAK)  printf '%s\n' "${line#FLATPAK$'\t'}" >> "$TMP_FLATPAKS" ;;
-    PLATFORM) printf '%s\n' "${line#PLATFORM$'\t'}" >> "$TMP_PLATFORM" ;;
+  case "${line%%$'|'*}" in
+    TOOL)     printf '%s\n' "${line#TOOL$'|'}" >> "$TMP_TOOLS" ;;
+    FLATPAK)  printf '%s\n' "${line#FLATPAK$'|'}" >> "$TMP_FLATPAKS" ;;
+    PLATFORM) printf '%s\n' "${line#PLATFORM$'|'}" >> "$TMP_PLATFORM" ;;
   esac
 done < <(load_inventory)
 
 platform_line="$(cat "$TMP_PLATFORM")"
-dist_ok_releases="${platform_line%%$'\t'*}"   # unused here (distribution names)
-rest="${platform_line#*$'\t'}"
-supported_releases="${rest%%$'\t'*}"
-supported_arches="${rest#*$'\t'}"
+dist_ok_releases="${platform_line%%$'|'*}"   # unused here (distribution names)
+rest="${platform_line#*$'|'}"
+supported_releases="${rest%%$'|'*}"
+supported_arches="${rest#*$'|'}"
 
 sys_line="$(detect_platform)"
 sys_dist="${sys_line%%$'\t'*}"
@@ -234,6 +298,8 @@ case ",$supported_arches," in
   *",$sys_arch,"*) arch_supported=true ;;
 esac
 
+# Resolve the profile scope and run the checks.
+RESOLVED_PROFILES="$(resolve_profiles)"
 run_tool_checks < "$TMP_TOOLS"
 run_flatpak_checks < "$TMP_FLATPAKS"
 
@@ -258,8 +324,8 @@ if $JSON_MODE; then
   printf '{\n'
   printf '  "system": {"id": "%s", "release": "%s", "arch": "%s", "release_supported": "%s", "arch_supported": "%s"},\n' \
     "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
-  printf '  "policy": {"supported_releases": "%s", "supported_arches": "%s", "update_checked": %s},\n' \
-    "$supported_releases" "$supported_arches" "$update_checked"
+  printf '  "policy": {"supported_releases": "%s", "supported_arches": "%s", "profile_scope": "%s", "update_checked": %s},\n' \
+    "$supported_releases" "$supported_arches" "$RESOLVED_PROFILES" "$update_checked"
   printf '  "checks": %s,\n' "$checks_json"
   printf '  "summary": {"missing_required": %d, "missing_optional": %d, "requires_new_login": %d}\n' \
     "$missing_required" "$missing_optional" "$needs_login"
@@ -300,6 +366,8 @@ fi
 printf '\n'
 printf 'Platform: %s %s (%s) — supported release: %s, supported arch: %s.\n' \
   "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
+printf 'Profile scope: %s. Components from unapplied profiles are reported as not_in_scope.\n' \
+  "$RESOLVED_PROFILES"
 printf 'Summary: %d missing required, %d missing optional, %d require new login.\n' \
   "$missing_required" "$missing_optional" "$needs_login"
 if [[ "$update_checked" -eq 1 ]]; then

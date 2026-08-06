@@ -31,6 +31,16 @@ Optional tools (AI CLIs, gamedev Flatpaks) are reported but never fatal. Both
 the Flatpak classification model (installed/missing/disabled/license-sensitive)
 and version drift for the pinned external channels.
 
+Verification is **profile-scoped**: each successful `profile`/`workstation` run
+writes the applied profiles to `~/.local/state/ubuntu-workstation-iac/profiles.yml`.
+Required components from profiles that were **not** applied are reported as
+`not_in_scope` (never fatal). To verify a single profile explicitly:
+
+```bash
+make verify-profile PROFILE=office     # scope to the office profile
+./scripts/doctor.sh --profile=office --json
+```
+
 ## 3. Authenticate your CLIs
 
 - GitHub CLI: `gh auth login`

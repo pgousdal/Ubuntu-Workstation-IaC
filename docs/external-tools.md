@@ -47,6 +47,13 @@ Never invent a checksum: add the real `sha256:hex` from the official release
 page for the pinned version. `make preflight` validates the checksum policy and
 that every external URL is an official `github.com` release.
 
+**Release policy:** `make release-readiness` reports which required checksums
+are still empty (item 5). Under the default `dev-warn` mode a missing checksum
+is reported but does **not** block ordinary development; before tagging a
+release, set `checksum_policy: strict-fail` (or `external_checksums_required:
+true`) and fill in the official `sha256:hex` for every external channel, which
+`release-readiness` then gates on.
+
 ## Channels
 
 | Tool | Channel | Version variable | Update variable | Status |

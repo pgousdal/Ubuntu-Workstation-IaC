@@ -74,6 +74,35 @@ EOF
   echo "    identity OK"
 '
 
+echo ">>> LibreOffice package availability in the Ubuntu 24.04 archive"
+docker exec "$CONTAINER" bash -lc '
+  set -euo pipefail
+  export DEBIAN_FRONTEND=noninteractive
+  python3 - <<EOF
+import sys, yaml
+d = yaml.safe_load(open("/repo/group_vars/all.yml"))
+req = d["office_packages"]
+opt = d["office_packages_optional"]
+print(" ".join(req))
+print(" ".join(opt))
+EOF
+' > /tmp/office_pkgs.$$ 2>/dev/null
+REQ="$(sed -n 1p /tmp/office_pkgs.$$)"
+OPT="$(sed -n 2p /tmp/office_pkgs.$$)"
+rm -f /tmp/office_pkgs.$$
+docker exec "$CONTAINER" bash -lc '
+  set -euo pipefail
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  if apt-get install -y --dry-run '"$REQ"' '"$OPT"' >/dev/null 2>&1; then
+    echo "    LibreOffice required+optional packages all resolvable in 24.04 archive"
+  else
+    echo "FAIL: one or more office packages are not available in the Ubuntu 24.04 archive" >&2
+    exit 1
+  fi
+'
+echo ">>> LibreOffice archive availability OK"
+
 echo ">>> Profile-plan for every selectable profile"
 docker exec "$CONTAINER" bash -lc '
   set -euo pipefail

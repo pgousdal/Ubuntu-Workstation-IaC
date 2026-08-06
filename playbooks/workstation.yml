@@ -15,3 +15,9 @@
       loop: "{{ workstation_roles }}"
       loop_control:
         label: "role={{ item }}"
+
+    - name: Record all applied profiles for profile-scoped verification
+      ansible.builtin.include_role:
+        name: profile_state
+      vars:
+        profile_state_targets: "{{ profile_roles.keys() | list }}"

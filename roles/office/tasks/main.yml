@@ -1,0 +1,7 @@
+---
+- name: Install LibreOffice suite (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ office_packages }}"
+    pm_optional: "{{ office_packages_optional | default([]) }}"

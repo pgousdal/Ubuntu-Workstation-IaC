@@ -6,15 +6,20 @@
 # resolved from the system account database (getent passwd), with an explicit
 # override available for unattended/CI runs. Provisioning refuses to run as
 # root without an explicit target user.
+#
+# Variable roles (see group_vars/all.yml):
+#   workstation_user_override      requested target (wins when set)
+#   workstation_provisional_user   invoking user (fallback candidate only)
+#   workstation_user / _home       RESOLVED identity (set here)
 
 - name: Resolve workstation user from explicit override when set
   ansible.builtin.set_fact:
     workstation_user: "{{ workstation_user_override }}"
   when: workstation_user_override | default('') | length > 0
 
-- name: Fall back to the invoking user (sudo caller, then login user)
+- name: Fall back to the provisional invoking user (sudo caller, then login user)
   ansible.builtin.set_fact:
-    workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
+    workstation_user: "{{ workstation_provisional_user | default('') }}"
   when: workstation_user_override | default('') | length == 0
 
 - name: Refuse to provision as root or with an empty resolved user

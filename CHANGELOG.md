@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.2.2 - unreleased (M0.2.2)
+
+Final M0.2 cleanup: LibreOffice (office profile), profile-scoped verification,
+identity fallback model, and doc/CI polish.
+
+### New profile: office (LibreOffice)
+
+- Added `office` to `profile_roles` (`identity, base, office`) and to the
+  selectable profiles / documentation.
+- New `roles/office` installs LibreOffice from the **official Ubuntu archive**
+  only (no PPA, no external installer), through the shared `apt_mgmt`
+  required-fail / optional-warn mechanism.
+- `office_packages` (required): `libreoffice` metapackage (Writer/Calc/Impress/
+  Draw/Math/Base + python3-uno), `libreoffice-gtk3`, `libreoffice-gnome`,
+  `libreoffice-help-en-us`, `libreoffice-l10n-en-gb`, `libreoffice-l10n-nb`.
+- `office_packages_optional` (optional): `libreoffice-l10n-nn`, `myspell-nb`,
+  `myspell-nn`. `libreoffice-help-nb` is not in the 24.04 archive and is
+  intentionally excluded (English help is used).
+- `scripts/tool_inventory.yml` gained the `libreoffice` required check tagged
+  `profiles: [office]`; preflight/integration-test now cover office.
+
+### Profile-scoped verification
+
+- New `roles/profile_state` writes an atomic, user-owned manifest
+  (`~/.local/state/ubuntu-workstation-iac/profiles.yml`) at the end of every
+  successful `profile`/`workstation` run. It is additive across runs.
+- `roles/verify` now scopes required components to the applied profiles
+  (`verify_scope_profiles` override > manifest > `base`). Components from
+  unapplied profiles are reported `not_in_scope` and never fatal.
+- `scripts/doctor.sh` gained `--profile=X`, `resolve_profiles`,
+  `profile_in_scope`, and the `not_in_scope` classification.
+- New `make verify-profile PROFILE=<name>` target.
+
+### Identity / cleanup
+
+- Replaced the provisional `/home/<user>` fallback with an explicit
+  four-variable identity model (`workstation_user_override`,
+  `workstation_provisional_user`, `workstation_user`, `workstation_home`);
+  home is only ever resolved from `getent passwd`.
+- README design-rules section deduplicated; troubleshooting section re-ordered;
+  release-readiness now parses the CI job name and clearly reports missing
+  external checksums (release policy documented in `docs/external-tools.md`).
+
 ## 0.2.1 - unreleased (M0.2.1)
 
 Optionality, verification, and release-readiness cleanup: stricter platform and

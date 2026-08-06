@@ -39,7 +39,15 @@
   consuming that single inventory with the same classification strings.
 - Every profile must start with the `identity` role (resolves the workstation
   user/home from the account database and refuses provisioning as root without
-  an override).
+  an override). Never assume the home directory is `/home/<user>`; resolve it
+  from `getent passwd`.
+- Verification is profile-scoped: `roles/profile_state` writes the applied
+  profiles to `~/.local/state/ubuntu-workstation-iac/profiles.yml` (atomic,
+  additive, user-owned). `doctor.sh`/`verify` treat a required component as a
+  hard requirement only when one of its owning profiles is in scope
+  (`--profile`/`verify_scope_profiles` override > manifest > `base`); otherwise
+  they report it `not_in_scope` and never fail on it. Keep tools'
+  `profiles:` tags in `tool_inventory.yml` in sync with `profile_roles`.
 - Packages/Flatpaks use a required-fail / optional-warn availability model via
   `roles/apt_mgmt` and `roles/flatpak_mgmt`; no silent installs. Raw
   `ansible.builtin.apt` is only allowed in `apt_mgmt` plus the documented

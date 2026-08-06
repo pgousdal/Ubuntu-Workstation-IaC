@@ -1,16 +1,28 @@
 ---
-# Identity --------------------------------------------------------------------
-# The workstation user and home directory are resolved at runtime by the
-# `identity` role (the first role of every profile) from the system account
-# database via `getent passwd`, so the home is never assumed to be /home/<user>.
-# Provisioning refuses to run as root without an explicit target user.
+# Identity variables ----------------------------------------------------------
+# Four distinct concepts, so the requested / provisional / invoking user can
+# never be mistaken for the resolved identity:
+#   workstation_user_override   target user requested explicitly (e.g. in
+#                               inventory/localhost.yml for unattended/CI runs).
+#                               Empty by default.
+#   workstation_provisional_user  the invoking user (sudo caller, else login
+#                               user). Only a fallback candidate for identity;
+#                               never the resolved identity by itself.
+#   workstation_user            RESOLVED target user. Empty until the `identity`
+#                               role fills it at the start of every profile.
+#   workstation_home            RESOLVED home directory. Empty until `identity`
+#                               fills it from the account database; never
+#                               assumed to be /home/<user>.
 #
-# Set workstation_user_override to force a specific non-root user (e.g. in
-# inventory/localhost.yml) for unattended or CI runs.
+# The `identity` role (the first role of every profile) is the source of truth:
+# it resolves both values from `getent passwd` (with the override winning) and
+# refuses to provision as root without an explicit target. Downstream variables
+# (e.g. local_bin) reference workstation_home lazily, so they stay safe while
+# these placeholders are still empty before identity runs.
 workstation_user_override: ""
-# Fallbacks below are overridden by the identity role.
-workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
-workstation_home: "{{ '/home/' + workstation_user }}"
+workstation_provisional_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
+workstation_user: ""
+workstation_home: ""
 
 # Supported platforms ---------------------------------------------------------
 # amd64 (x86_64) is the primary and only validated target. arm64 installers are
@@ -51,9 +63,15 @@ profile_roles:
   documentation: [identity, base, documentation]
   networking: [identity, base, networking]
   docker: [identity, base, docker]
+  office: [identity, base, office]
 
 # Canonical list of selectable profiles (used by tests and documentation).
 selectable_profiles: "{{ profile_roles.keys() | list }}"
+
+# Profile state manifest (roles/profile_state). Written at the END of a
+# successful profile/workstation run so doctor/verify can scope expectations to
+# the profiles that were actually applied. User-owned, atomic, secret-free.
+profile_state_dir: "{{ workstation_home }}/.local/state/ubuntu-workstation-iac"
 
 # ---------------------------------------------------------------------------
 # base
@@ -385,6 +403,27 @@ networking_packages:
   - tcpdump
   - mtr
   - iperf3
+
+# ---------------------------------------------------------------------------
+# office
+# ---------------------------------------------------------------------------
+# LibreOffice from Ubuntu's official archive (no PPAs). The `libreoffice`
+# metapackage pulls in Writer, Calc, Impress, Draw, Math, Base and python3-uno;
+# libreoffice-gtk3 + libreoffice-gnome provide GTK/GNOME desktop integration.
+# English (UK + US help) and Norwegian Bokmål are the core languages for an
+# English/Norwegian workstation; Nynorsk and Norwegian spell-checkers are
+# optional additions installed only when available in the archive.
+office_packages:
+  - libreoffice
+  - libreoffice-gtk3
+  - libreoffice-gnome
+  - libreoffice-help-en-us
+  - libreoffice-l10n-en-gb
+  - libreoffice-l10n-nb
+office_packages_optional:
+  - libreoffice-l10n-nn
+  - myspell-nb
+  - myspell-nn
 
 # ---------------------------------------------------------------------------
 # video / content_creator

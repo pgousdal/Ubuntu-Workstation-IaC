@@ -7,7 +7,7 @@ COMPOSE_PROFILES := ai databases documentation testing web
 # Validate PROFILE against the known sets before dereferencing paths.
 VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
-.PHONY: bootstrap check check-compose apply dry-run verify doctor doctor-json \
+.PHONY: bootstrap check check-compose apply dry-run verify verify-profile doctor doctor-json \
         profile profile-plan compose compose-down compose-reset compose-logs \
         compose-config syntax test integration-test preflight release-readiness
 
@@ -53,9 +53,15 @@ profile:
 profile-plan:
 	ansible-playbook -i $(INVENTORY) playbooks/profile_plan.yml -e selected_profile=$(PROFILE)
 
-## verify: run verification role (non-zero when required components are missing)
+## verify: run verification role (non-zero when expected required components are missing).
+## Scope comes from the profile state manifest (all applied profiles) unless overridden
+## via verify-profile PROFILE=<name>.
 verify:
 	ansible-playbook -K -i $(INVENTORY) playbooks/verify.yml
+
+## verify-profile: scope verification to a single profile (e.g. office only)
+verify-profile:
+	ansible-playbook -K -i $(INVENTORY) playbooks/verify.yml -e '{"verify_scope_profiles":["$(PROFILE)"]}'
 
 ## doctor: local health-check script (non-zero when required components are missing)
 doctor:

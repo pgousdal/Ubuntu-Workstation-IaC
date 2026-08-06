@@ -74,7 +74,7 @@ if ci["exists"]:
     ci["name"] = next((l.split(":", 1)[1].strip() for l in ci_text.splitlines()
                        if l.startswith("name:")), "")
     ci["job"] = next((l.strip().rstrip(":") for l in ci_text.splitlines()
-                      if l.strip().startswith("validate:")), "")
+                      if l.strip().startswith("static-validation:")), "")
     ci["playbooks"] = sorted({os.path.basename(p) for p in
                               ["playbooks/workstation.yml", "playbooks/profile.yml",
                                "playbooks/profile_plan.yml", "playbooks/verify.yml"]
@@ -183,7 +183,8 @@ print(f"2.  required components         missing={f['required_missing']} (must be
 print(f"3.  optional components         missing={f['optional_missing']}")
 print(f"4.  disabled commercial apps    {', '.join(f['disabled_commercial']) if f['disabled_commercial'] else 'none (informational)'}")
 cp = f['checksum_policy']
-print(f"5.  checksum policy             mode={cp['mode']} missing={', '.join(cp['missing']) if cp['missing'] else 'none'}")
+print(f"5.  checksum policy             mode={cp['mode']} missing={', '.join(cp['missing']) if cp['missing'] else 'none'}"
+      f"{' (add official sha256:hex before a strict release)' if cp['missing'] else ''}")
 drift = [(d['name'], d['status']) for d in f['version_drift'] if d['status'] != 'matching']
 print(f"6.  version drift               {', '.join(f'{n}={s}' for n, s in drift) if drift else 'all matching'}"
       f"{' (update availability known only when checked)' if f.get('update_checked') else ''}")

@@ -92,8 +92,8 @@ else
 fi
 
 # --- 5. profile-plan samples ------------------------------------------------
-step "5. profile-plan samples (base, developer, ai)"
-for p in base developer ai; do
+step "5. profile-plan samples (base, developer, ai, office)"
+for p in base developer ai office; do
   if ansible-playbook -i inventory/localhost.yml playbooks/profile_plan.yml -e "selected_profile=$p" >/dev/null 2>&1; then
     ok "PROFILE=$p resolves"
   else

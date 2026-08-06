@@ -7,8 +7,12 @@
 #   - tests/test_repository.py (consistency with group_vars/all.yml)
 #
 # Each tool:  name, category (required | optional), command (exit 0 = present),
-# and optional known_paths (paths that, if they exist, mean the tool is present
-# but needs a new login session because PATH/group membership are not active).
+# optional known_paths (paths that, if they exist, mean the tool is present
+# but needs a new login session because PATH/group membership are not active),
+# and profiles (the profile(s) that install the tool). A tool without a
+# `profiles` field is a global requirement; a tool with `profiles` is expected
+# only when at least one of those profiles has been applied (see the profile
+# state manifest in roles/profile_state and the `not_in_scope` classification).
 #
 # Versioned external channels (uv, mise, node, arduino-cli) also carry
 # expected_version (pinned in group_vars/all.yml) and version_match (regex
@@ -29,34 +33,35 @@ platform:
 
 node_install_base: "$HOME/.local/share/mise/installs/node/22.23.2"
 tools:
-  - {name: git, category: required, command: "git --version"}
-  - {name: git-lfs, category: required, command: "git lfs version"}
-  - {name: gh, category: required, command: "gh --version"}
-  - {name: rg, category: required, command: "rg --version"}
-  - {name: fdfind, category: required, command: "command -v fdfind"}
-  - {name: uv, category: required, command: "uv --version", expected_version: "0.12.2", version_match: "uv \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/uv"]}
-  - {name: mise, category: required, command: "mise --version", expected_version: "2026.8.2", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/mise"]}
-  - {name: node, category: required, command: "node --version", expected_version: "22.23.2", version_match: "^v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/node"]}
-  - {name: npm, category: required, command: "npm --version", known_paths: ["$HOME/.local/share/mise/shims/npm"]}
-  - {name: pnpm, category: required, command: "pnpm --version", known_paths: ["$HOME/.local/share/mise/shims/pnpm"]}
-  - {name: docker, category: required, command: "docker --version"}
-  - {name: docker-compose, category: required, command: "docker compose version"}
-  - {name: cmake, category: required, command: "cmake --version"}
-  - {name: clang, category: required, command: "clang --version"}
-  - {name: openocd, category: required, command: "openocd --version"}
-  - {name: ffmpeg, category: required, command: "ffmpeg -version"}
-  - {name: blender, category: required, command: "blender --version"}
-  - {name: obs, category: required, command: "obs --version"}
-  - {name: HandBrakeCLI, category: required, command: "HandBrakeCLI --version"}
-  - {name: avrdude, category: required, command: "command -v avrdude"}
-  - {name: arduino-cli, category: optional, command: "arduino-cli version", expected_version: "1.5.1", version_match: "version:?\\s*\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/arduino-cli"]}
-  - {name: codex, category: optional, command: "codex --version", known_paths: ["$HOME/.local/bin/codex", "$HOME/.local/share/mise/shims/codex"]}
-  - {name: claude, category: optional, command: "claude --version", known_paths: ["$HOME/.local/bin/claude", "$HOME/.local/share/mise/shims/claude"]}
-  - {name: gemini, category: optional, command: "gemini --version", known_paths: ["$HOME/.local/bin/gemini", "$HOME/.local/share/mise/shims/gemini"]}
-  - {name: opencode, category: optional, command: "opencode --version", known_paths: ["$HOME/.local/bin/opencode", "$HOME/.local/share/mise/shims/opencode"]}
-  - {name: aider, category: optional, command: "aider --version", known_paths: ["$HOME/.local/bin/aider"]}
-  - {name: mmdc, category: optional, command: "mmdc --version", known_paths: ["$HOME/.local/bin/mmdc", "$HOME/.local/share/mise/shims/mmdc"]}
-  - {name: pinokio, category: optional, command: "command -v pinokio"}
+  - {name: git, category: required, command: "git --version", profiles: [base]}
+  - {name: git-lfs, category: required, command: "git lfs version", profiles: [base]}
+  - {name: gh, category: required, command: "gh --version", profiles: [base]}
+  - {name: rg, category: required, command: "rg --version", profiles: [base]}
+  - {name: fdfind, category: required, command: "command -v fdfind", profiles: [base]}
+  - {name: uv, category: required, command: "uv --version", expected_version: "0.12.2", version_match: "uv \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/uv"], profiles: [developer, embedded, ai]}
+  - {name: mise, category: required, command: "mise --version", expected_version: "2026.8.2", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/mise"], profiles: [developer, embedded, ai]}
+  - {name: node, category: required, command: "node --version", expected_version: "22.23.2", version_match: "^v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/node"], profiles: [developer, embedded, ai]}
+  - {name: npm, category: required, command: "npm --version", known_paths: ["$HOME/.local/share/mise/shims/npm"], profiles: [developer, embedded, ai]}
+  - {name: pnpm, category: required, command: "pnpm --version", known_paths: ["$HOME/.local/share/mise/shims/pnpm"], profiles: [developer, embedded, ai]}
+  - {name: docker, category: required, command: "docker --version", profiles: [docker]}
+  - {name: docker-compose, category: required, command: "docker compose version", profiles: [docker]}
+  - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
+  - {name: clang, category: required, command: "clang --version", profiles: [developer]}
+  - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}
+  - {name: ffmpeg, category: required, command: "ffmpeg -version", profiles: [developer, video, content_creator]}
+  - {name: blender, category: required, command: "blender --version", profiles: [gamedev, graphics]}
+  - {name: obs, category: required, command: "obs --version", profiles: [video, content_creator]}
+  - {name: HandBrakeCLI, category: required, command: "HandBrakeCLI --version", profiles: [video, content_creator]}
+  - {name: avrdude, category: required, command: "command -v avrdude", profiles: [embedded]}
+  - {name: libreoffice, category: required, command: "libreoffice --version", profiles: [office]}
+  - {name: arduino-cli, category: optional, command: "arduino-cli version", expected_version: "1.5.1", version_match: "version:?\\s*\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/arduino-cli"], profiles: [embedded]}
+  - {name: codex, category: optional, command: "codex --version", known_paths: ["$HOME/.local/bin/codex", "$HOME/.local/share/mise/shims/codex"], profiles: [ai]}
+  - {name: claude, category: optional, command: "claude --version", known_paths: ["$HOME/.local/bin/claude", "$HOME/.local/share/mise/shims/claude"], profiles: [ai]}
+  - {name: gemini, category: optional, command: "gemini --version", known_paths: ["$HOME/.local/bin/gemini", "$HOME/.local/share/mise/shims/gemini"], profiles: [ai]}
+  - {name: opencode, category: optional, command: "opencode --version", known_paths: ["$HOME/.local/bin/opencode", "$HOME/.local/share/mise/shims/opencode"], profiles: [ai]}
+  - {name: aider, category: optional, command: "aider --version", known_paths: ["$HOME/.local/bin/aider"], profiles: [ai]}
+  - {name: mmdc, category: optional, command: "mmdc --version", known_paths: ["$HOME/.local/bin/mmdc", "$HOME/.local/share/mise/shims/mmdc"], profiles: [ai]}
+  - {name: pinokio, category: optional, command: "command -v pinokio", profiles: [ai]}
 
 # Flatpak verification model. Mirrors the enriched *_flatpak_apps entries in
 # group_vars/all.yml (id, name, profile, enabled, required, license_sensitive,
@@ -66,6 +71,7 @@ tools:
 #   missing_required   | missing_optional
 #   disabled           | license_sensitive_opt_in
 #   unavailable_on_remote | unsupported_on_platform
+#   not_in_scope (required app whose owning profile has not been applied)
 flatpaks:
   - id: org.godotengine.Godot
     name: Godot Engine

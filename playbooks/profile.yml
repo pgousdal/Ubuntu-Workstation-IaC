@@ -17,3 +17,9 @@
       loop: "{{ profile_roles[selected_profile] }}"
       loop_control:
         label: "role={{ item }}"
+
+    - name: Record the applied profile for profile-scoped verification
+      ansible.builtin.include_role:
+        name: profile_state
+      vars:
+        profile_state_targets: ["{{ selected_profile }}"]

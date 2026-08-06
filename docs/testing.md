@@ -35,6 +35,10 @@ The pytest suite covers:
 - Makefile target presence (including `preflight` and `release-readiness`),
 - doctor/verify shared inventory correspondence, the 8-class Flatpak
   classification, deterministic `--json`, and version drift classification,
+- profile-scoped verification: the `office` profile, typed office package
+  lists, `doctor.sh --profile=`, the `verify` role's `verify_scope_profiles` /
+  `verify_not_in_scope` plumbing, the `profile_state` manifest role, and the
+  identity fallback model (no hardcoded `/home/<user>`),
 - CI coverage (named job, all four playbooks, newline-at-EOF check, preflight),
 - newline-at-EOF for every text file,
 - policy guards (no SDR, no native DB servers, no `curl | sh`, no secrets).
@@ -47,9 +51,9 @@ make preflight
 
 A no-change gate to run before provisioning a machine. It checks platform
 support (Ubuntu release/arch vs policy), shell syntax, all four playbook
-syntax checks, the pytest suite, `profile-plan` for base/developer/ai, Compose
-`config` (when Docker is present), and the external installer URL + checksum
-policy. It never provisions or modifies the host.
+syntax checks, the pytest suite, `profile-plan` for base/developer/ai/office,
+Compose `config` (when Docker is present), and the external installer URL +
+checksum policy. It never provisions or modifies the host.
 
 ## Integration tier (`make integration-test`)
 
@@ -65,8 +69,10 @@ This is a **safe** containerized check:
 3. installs `ansible-core` + `pyyaml` inside it,
 4. creates a non-root test user and runs the `identity` role, asserting the
    home directory resolves from the account database,
-5. runs `profile_plan` for every selectable profile,
-6. syntax-checks every playbook.
+5. checks that every `office_packages` + `office_packages_optional` entry
+   resolves in the Ubuntu 24.04 archive (no-PPA policy),
+6. runs `profile_plan` for every selectable profile,
+7. syntax-checks every playbook.
 
 No host package is installed, no group membership is changed, and the container
 is removed afterwards. This is the recommended way to validate the playbooks on
@@ -90,10 +96,11 @@ optional LDtk are intentionally **not** gates.
 ```bash
 make preflight               # no-change static + runtime gates
 make integration-test        # containerized Ubuntu 24.04 checks
-make profile-plan PROFILE=base     # (also developer, ai, ...) resolve roles
+make profile-plan PROFILE=base     # (also developer, ai, office, ...) resolve roles
 make dry-run                 # check-mode, no changes (needs sudo)
 make profile PROFILE=base    # then developer, ai, embedded, ... on the machine
 make verify                  # confirm required components are present
+make verify-profile PROFILE=office  # scope verification to one profile
 ```
 
 `make apply` (the full union playbook) is only recommended after the profiles

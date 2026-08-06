@@ -23,6 +23,7 @@ The model lives in `group_vars/all.yml` under `profile_roles`.
 | documentation | identity, base, documentation |
 | networking | identity, base, networking |
 | docker | identity, base, docker |
+| office | identity, base, office |
 
 To see what a profile would do **without applying anything**:
 
@@ -46,8 +47,27 @@ Notes:
 - **video** is self-contained (OBS, HandBrake, MKVToolNix, MediaInfo, FFmpeg).
   **content_creator** builds on `video` and adds Kdenlive, yt-dlp, ImageMagick
   and ExifTool.
+- **office** installs LibreOffice from Ubuntu's official archive (no PPAs);
+  see `docs/packages.md` for the required/optional language-pack split.
 - `workstation.yml` applies the union of every profile, so a full install always
   equals the sum of the profiles.
+
+## Profile-scoped verification
+
+`roles/profile_state` records the profiles that were actually applied in a
+user-owned manifest (`~/.local/state/ubuntu-workstation-iac/profiles.yml`).
+`doctor.sh` and the `verify` role read that manifest so that a component is a
+hard requirement only when one of its owning profiles has been applied:
+
+```bash
+make verify                       # scope from the manifest (all applied profiles)
+make verify-profile PROFILE=office  # scope to a single profile, e.g. office
+./scripts/doctor.sh --profile=office --json
+```
+
+Required components from profiles that were **not** applied are reported as
+`not_in_scope` and are never fatal. A machine with no manifest falls back to the
+`base` scope.
 
 ## Re-running a profile
 

@@ -13,9 +13,14 @@ static gates).
       syntax, pytest, profile-plan samples, Compose config, external
       URL/checksum policy — no host changes).
 - [ ] `make integration-test` passes (Ubuntu 24.04 container, identity role,
-      profile-plan for all profiles, playbook syntax).
+      LibreOffice archive availability, profile-plan for all profiles, playbook
+      syntax).
 - [ ] `make release-readiness` reports all 12 items and is release-ready
-      (no missing required components; checksum policy satisfied).
+      (no missing required components; checksum policy satisfied). Item 5 lists
+      which external checksums are still missing — add the official `sha256:hex`
+      values before a strict release.
+- [ ] `make verify` and `make verify-profile PROFILE=<sample>` scope correctly:
+      components from unapplied profiles are reported `not_in_scope`, not failed.
 - [ ] No trailing blank lines / newline issues in text files
       (`test_all_text_files_end_with_single_newline`).
 - [ ] No secrets committed (`test_no_secrets_committed`, `.env.example` scan).

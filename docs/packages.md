@@ -46,3 +46,21 @@ Each package role calls:
 Do **not** guess a mirror URL or add an unofficial PPA. Provide a documented,
 opt-in local artifact (see `docs/local-artifacts.md`), or a pinned `get_url`
 from an official release (see `docs/external-tools.md`).
+
+## LibreOffice (office profile)
+
+The `office` profile installs LibreOffice from Ubuntu's **official archive**
+only — no PPA, no `get_url` installer. All of the following were verified
+resolvable on Ubuntu 24.04 (amd64) in the integration test:
+
+- **required** (`office_packages`): `libreoffice` (metapackage pulling
+  Writer/Calc/Impress/Draw/Math/Base + `python3-uno`), `libreoffice-gtk3` +
+  `libreoffice-gnome` (desktop integration), `libreoffice-help-en-us`
+  (English help), and `libreoffice-l10n-en-gb` + `libreoffice-l10n-nb`
+  (English GB + Norwegian Bokmål UI).
+- **optional** (`office_packages_optional`, installed when present, warn
+  otherwise): `libreoffice-l10n-nn` (Nynorsk), `myspell-nb`, `myspell-nn`
+  (Norwegian spell-check dictionaries).
+
+`libreoffice-help-nb` (Norwegian help) is **not** available in the Ubuntu 24.04
+archive, so it is intentionally not listed; English help is used instead.

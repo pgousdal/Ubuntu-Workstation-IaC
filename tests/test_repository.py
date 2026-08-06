@@ -20,7 +20,7 @@ TOOL_INVENTORY = ROOT / "scripts/tool_inventory.yml"
 EXPECTED_PROFILES = [
     "base", "developer", "ai", "gamedev", "graphics", "pixelart", "audio",
     "video", "content_creator", "retro", "embedded", "documentation",
-    "networking", "docker",
+    "networking", "docker", "office",
 ]
 
 
@@ -797,3 +797,126 @@ def test_all_text_files_end_with_single_newline():
         elif b.endswith(b"\n\n"):
             bad.append(f"{p}: trailing blank lines")
     assert not bad, "files must end with exactly one newline: " + "; ".join(bad[:5])
+
+
+# ---------------------------------------------------------------------------
+# M0.2.2: LibreOffice (office profile) + identity model + profile-scoped verify
+# ---------------------------------------------------------------------------
+def test_office_profile_in_map_selectable_and_identity_first():
+    data = vars_data()
+    assert "office" in data["profile_roles"]
+    assert data["profile_roles"]["office"][0] == "identity"
+    assert data["profile_roles"]["office"][-1] == "office"
+    assert "profile_roles" in data["selectable_profiles"], "selectable_profiles must derive from profile_roles"
+
+
+def test_office_package_lists_are_typed_and_unique():
+    data = vars_data()
+    req = data["office_packages"]
+    opt = data["office_packages_optional"]
+    assert req and isinstance(req, list), "office_packages must be a non-empty list"
+    assert isinstance(opt, list), "office_packages_optional must be a list"
+    assert all(isinstance(x, str) for x in req + opt)
+    all_pkgs = req + opt
+    assert len(all_pkgs) == len(set(all_pkgs)), "office package lists must not duplicate an entry"
+
+
+def test_base_does_not_depend_on_office():
+    base = (ROOT / "roles/base/tasks/main.yml").read_text(encoding="utf-8")
+    base_pkgs = " ".join(vars_data()["base_packages"])
+    assert "office" not in base and "libreoffice" not in base
+    assert "libreoffice" not in base_pkgs
+
+
+def test_office_role_uses_official_ubuntu_archive_only():
+    office = (ROOT / "roles/office/tasks/main.yml").read_text(encoding="utf-8")
+    assert "apt_mgmt" in office, "office must reuse the shared apt mechanism"
+    assert "pm_required" in office and "pm_optional" in office
+    assert "office_packages" in office
+    for forbidden in ("ppa", "apt_repository", "apt_repository_url", "get_url"):
+        assert forbidden not in office, f"office must not add a third-party source ({forbidden})"
+
+
+def test_tool_inventory_has_libreoffice_scoped_to_office():
+    inv = tool_inventory_data()
+    lo = next(t for t in inv["tools"] if t["name"] == "libreoffice")
+    assert lo["category"] == "required"
+    assert "office" in lo.get("profiles", [])
+    assert lo["command"], "libreoffice must have a verification command"
+    known_profiles = set(vars_data()["profile_roles"].keys())
+    for t in inv["tools"]:
+        if t.get("profiles"):
+            assert t["category"] in {"required", "optional"}
+            for p in t["profiles"]:
+                assert p in known_profiles, f"{t['name']} references unknown profile {p}"
+
+
+def test_doctor_supports_profile_scoping():
+    doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
+    for token in ("--profile", "resolve_profiles", "profile_in_scope", "not_in_scope", "profiles.yml"):
+        assert token in doctor, f"doctor.sh missing {token}"
+
+
+def test_doctor_profile_flag_emits_valid_scoped_json():
+    first = subprocess.run(
+        ["bash", str(ROOT / "scripts/doctor.sh"), "--json", "--profile", "office"],
+        capture_output=True, text=True)
+    payload = json.loads(first.stdout)
+    assert "office" in payload["policy"]["profile_scope"], payload["policy"]["profile_scope"]
+    assert payload["summary"]["missing_required"] >= 0
+
+
+def test_verify_role_is_profile_scoped():
+    verify = (ROOT / "roles/verify/tasks/main.yml").read_text(encoding="utf-8")
+    for token in ("verify_expected_profiles", "verify_scope_profiles", "verify_not_in_scope",
+                  "verify_selected_profiles", "verify_profiled_flags", "profiles.yml"):
+        assert token in verify, f"verify role missing {token}"
+    assert "select('in', item.profiles)" in verify, "verify must test profile membership with `in`"
+
+
+def test_profile_state_role_exists_and_is_wired():
+    ps = (ROOT / "roles/profile_state/tasks/main.yml").read_text(encoding="utf-8")
+    for token in ("copy:", "profiles.yml", "0600", "union", "version: 1"):
+        assert token in ps, f"profile_state missing {token}"
+    wp = (ROOT / "playbooks/workstation.yml").read_text(encoding="utf-8")
+    pp = (ROOT / "playbooks/profile.yml").read_text(encoding="utf-8")
+    assert "profile_state" in wp and "profile_state_targets" in wp
+    assert "profile_state" in pp and "profile_state_targets" in pp
+
+
+def test_identity_fallback_model_configured():
+    data = vars_data()
+    assert data["workstation_user_override"] == ""
+    assert "workstation_provisional_user" in data
+    assert data["workstation_user"] == ""
+    assert data["workstation_home"] == ""
+    role = (ROOT / "roles/identity/tasks/main.yml").read_text(encoding="utf-8")
+    assert "workstation_provisional_user" in role
+    assert "workstation_user_override" in role
+
+
+def test_no_functional_home_literal_in_code():
+    code = code_text("roles", "playbooks", "scripts")
+    assert '"/home/' not in code, "/home/ must never be hardcoded as a functional path"
+    assert "home-entry" not in code
+
+
+def test_makefile_has_verify_profile_target():
+    m = (ROOT / "Makefile").read_text(encoding="utf-8")
+    assert "verify-profile:" in m
+    assert "PROFILE" in m
+    assert "verify_scope_profiles" in m or "PROFILE=" in m
+
+
+def test_preflight_and_integration_cover_office():
+    pre = (ROOT / "scripts/preflight.sh").read_text(encoding="utf-8")
+    it = (ROOT / "scripts/integration-test.sh").read_text(encoding="utf-8")
+    assert "office" in pre and "office_packages" in it
+    assert "profile_roles" in it or "profiles" in it
+
+
+def test_release_readiness_parses_ci_job_and_reports_checksum_policy():
+    rr = (ROOT / "scripts/release-readiness.sh").read_text(encoding="utf-8")
+    assert "static-validation:" in rr
+    assert "external_checksums_required" in rr
+    assert "strict-fail" in rr
