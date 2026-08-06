@@ -1,4 +1,11 @@
 ---
+- name: Assert amd64 architecture for the Docker repository
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: "The Docker official repository (download.docker.com) publishes amd64 packages for this source line; detected {{ ansible_facts.architecture }}."
+  when: not allow_unsupported_arch
+
 - name: Create Docker keyring
   ansible.builtin.file:
     path: /etc/apt/keyrings
@@ -33,6 +40,22 @@
     enabled: true
     state: started
   become: true
+
+- name: Configure Docker daemon log limits
+  ansible.builtin.copy:
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "20m",
+          "max-file": "3"
+        }
+      }
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  become: true
+  notify: Restart docker
+  when: docker_log_limit
 
 - name: Add user to Docker group
   ansible.builtin.user:

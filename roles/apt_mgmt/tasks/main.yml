@@ -1,0 +1,56 @@
+---
+# apt_mgmt: shared package-availability mechanism.
+#
+# Driven by two role-injected variables:
+#   pm_required - list of package names that MUST be available (fail loudly)
+#   pm_optional - list of package names that are best-effort (warn and skip)
+#
+# apt-cache is queried before installing so that a missing package on a given
+# release produces an actionable error instead of a silent skip or a generic
+# apt failure. Used by `base` and every package-installing role.
+
+- name: Check availability of required apt packages
+  ansible.builtin.command:
+    argv: [apt-cache, show, "{{ item }}"]
+  become: true
+  changed_when: false
+  failed_when: false
+  loop: "{{ pm_required }}"
+  register: pm_required_checks
+
+- name: Fail when a required apt package is unavailable
+  ansible.builtin.fail:
+    msg: "Required package '{{ item.item }}' is not available in the Ubuntu archive for release '{{ ansible_facts.distribution_release }}'. See docs/packages.md."
+  loop: "{{ pm_required_checks.results }}"
+  when: item.rc != 0
+
+- name: Install required apt packages
+  ansible.builtin.apt:
+    name: "{{ pm_required }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Check availability of optional apt packages
+  ansible.builtin.command:
+    argv: [apt-cache, show, "{{ item }}"]
+  become: true
+  changed_when: false
+  failed_when: false
+  loop: "{{ pm_optional }}"
+  register: pm_optional_checks
+  when: pm_optional | length > 0
+
+- name: Install available optional apt packages
+  ansible.builtin.apt:
+    name: "{{ pm_optional_checks.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    state: present
+  become: true
+  when: pm_optional | length > 0
+
+- name: Warn about unavailable optional apt packages
+  ansible.builtin.debug:
+    msg: "Optional package '{{ item.item }}' is not available in the Ubuntu archive for release '{{ ansible_facts.distribution_release }}'. Skipping (optional)."
+  loop: "{{ pm_optional_checks.results }}"
+  when: pm_optional | length > 0 and item.rc != 0

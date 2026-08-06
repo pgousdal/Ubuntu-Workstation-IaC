@@ -36,14 +36,19 @@ done
 # --- Verify Ubuntu ---------------------------------------------------------
 ID="$(. /etc/os-release 2>/dev/null && printf '%s' "$ID")"
 VERSION_ID="$(. /etc/os-release 2>/dev/null && printf '%s' "$VERSION_ID")"
+ARCH="$(uname -m)"
 if [[ "$ID" != "ubuntu" ]]; then
   echo "ERROR: This repository provisions Ubuntu. Detected OS: '${ID:-unknown}'." >&2
   echo "Supported: Ubuntu 24.04 LTS (amd64)." >&2
   exit 1
 fi
-if [[ "$VERSION_ID" != "24.04" && "$VERSION_ID" != "26.04" ]]; then
+if [[ "$VERSION_ID" != "24.04" ]]; then
   echo "WARNING: Ubuntu $VERSION_ID is not explicitly supported (24.04 LTS is)." >&2
-  echo "Proceeding anyway; verify results with 'make verify'." >&2
+  echo "Provisioning continues but is not validated upstream; verify with 'make verify'." >&2
+fi
+if [[ "$ARCH" != "x86_64" ]]; then
+  echo "WARNING: architecture '$ARCH' is not validated (amd64 is)." >&2
+  echo "Provisioning continues only if allow_unsupported_arch: true; verify with 'make verify'." >&2
 fi
 
 inventory="inventory/localhost.yml"

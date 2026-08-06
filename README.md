@@ -11,7 +11,8 @@ Compose and are stopped when not needed.
 ## Supported platforms
 
 - Ubuntu 24.04 LTS (amd64) — primary, validated target
-- The current Ubuntu LTS line is accepted with a warning but not formally covered
+- Other Ubuntu LTS lines are accepted with a warning but not formally covered
+- Other architectures fail unless `allow_unsupported_arch: true` (best-effort)
 - arm64 installers are provided by uv/mise where the vendor ships them, but amd64
   is the only architecture that is validated here
 
@@ -19,9 +20,15 @@ Limitations are documented in [`docs/profiles.md`](docs/profiles.md).
 
 ## Profiles
 
-Each profile automatically includes its prerequisites. Running
+Each profile automatically includes its prerequisites and always starts with the
+`identity` role (user/home resolution). Running
 `make profile PROFILE=<name>` works on a fresh machine without a prior full
-install, and is idempotent.
+install, and is idempotent. To preview a profile's resolved role list without
+applying anything:
+
+```bash
+make profile-plan PROFILE=embedded
+```
 
 ```bash
 make profile PROFILE=base
@@ -78,6 +85,8 @@ make check            # syntax + pytest + compose (if docker present) + diff
 make check-compose    # docker compose config for every Compose project
 make verify           # verify required components are installed (non-zero on failure)
 make doctor           # scripted health check (non-zero on required missing)
+make doctor-json      # deterministic machine-readable JSON health check
+make integration-test # safe, containerized Ubuntu 24.04 integration checks
 ```
 
 Dry-run without touching the machine:
@@ -101,6 +110,9 @@ They are **not production** configurations. See [`docs/docker.md`](docs/docker.m
 make compose PROFILE=databases
 make compose PROFILE=ai
 make compose-down PROFILE=databases
+make compose-logs PROFILE=databases
+make compose-config PROFILE=databases
+make compose-reset PROFILE=databases   # also deletes named volumes (destructive)
 ```
 
 **Docker group security:** the `docker` group grants effective root privileges.
@@ -120,14 +132,20 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
 - `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
 - `mise` manages Node.js; `pnpm` is enabled through Corepack.
 - No `sudo npm install -g`; all Node tooling installs as the workstation user.
-- External installers (uv, mise) are downloaded with `get_url` from pinned
-  official GitHub releases, never via `curl | sh`.
+- External installers (uv, mise, arduino-cli) are downloaded with `get_url` from
+  pinned official GitHub releases, never via `curl | sh`.
 - Provider versions are pinned via variables (see `group_vars/all.yml`) and have
   a documented update policy.
+- The workstation user/home are resolved from the account database, never
+  assumed; provisioning refuses to run as root.
+- Packages and Flatpaks use a **required-fail / optional-warn** availability
+  model (no silent installs).
 - Permanent databases are not installed natively.
 - SDR software is excluded.
 - Dialogic is project-scoped (see below).
 - Optional niche applications use explicit, opt-in local artifacts.
+
+See also [`docs/architecture.md`](docs/architecture.md).
 
 ## External installers and update policy
 
@@ -141,6 +159,7 @@ Pinned binaries:
 | uv CLI tools | uv tool | `uv_tools` | `uv_tools_update` |
 | AI/Node CLIs | npm (as user) | `node_cli_packages` | `node_cli_force_update` |
 | Claude Code | npm (as user) | `claude_code_version` | `claude_code_force_update` |
+| arduino-cli | GitHub release (get_url) | `arduino_cli_version` | `arduino_cli_update` |
 
 Add names to `*_update` lists (or bump the version) to upgrade on the next run.
 

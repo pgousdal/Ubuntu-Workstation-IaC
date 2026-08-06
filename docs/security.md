@@ -21,12 +21,28 @@ and treat any untrusted container as untrusted code. Disable by setting
   user-level configuration once you log in (see `docs/post-install.md`); the
   playbook never touches their credentials or auth state.
 
+## Docker
+
+- `docker_add_user_to_group: true` (default) gives the equivalent of root on the
+  host; only enable on machines you trust.
+- `docker_log_limit: true` (default) caps per-container logs at 20 MiB / 3 files
+  via `/etc/docker/daemon.json` so runaway logs cannot fill a disk.
+- The Docker repository is pinned to `download.docker.com` amd64 and refuses to
+  add on non-amd64 unless `allow_unsupported_arch: true`.
+
 ## Installation provenance
 
-External installers (uv, mise) are fetched over HTTPS with `get_url` from pinned
-official GitHub releases into a user-owned cache, with optional SHA-256
-verification. Software is not piped from the internet into a shell, and nothing
-is downloaded from unofficial mirrors.
+External installers (uv, mise, arduino-cli) are fetched over HTTPS with
+`get_url` from pinned official GitHub releases into a user-owned cache, with
+optional SHA-256 verification. Software is not piped from the internet into a
+shell, and nothing is downloaded from unofficial mirrors.
+
+## Package and Flatpak availability
+
+`roles/apt_mgmt` and `roles/flatpak_mgmt` fail loudly for unavailable
+**required** packages/apps and warn-and-skip for **optional** ones. Nothing is
+installed silently or guessed from a mirror. See `docs/packages.md` and
+`docs/flatpak.md`.
 
 ## Post-install hygiene
 

@@ -1,7 +1,107 @@
 ---
-- name: Install embedded packages
-  ansible.builtin.apt:
-    name: "{{ embedded_packages }}"
-    state: present
-    update_cache: true
+- name: Install embedded packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ embedded_packages }}"
+    pm_optional: "{{ embedded_packages_optional | default([]) }}"
+
+# ---------------------------------------------------------------------------
+# Arduino CLI (opt-in, pinned official GitHub release via get_url)
+# ---------------------------------------------------------------------------
+- name: Check existing arduino-cli version
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/arduino-cli", version]
   become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+  failed_when: false
+  register: arduino_cli_version_check
+  when: install_arduino_cli
+
+- name: Set whether arduino-cli must be (re)installed
+  ansible.builtin.set_fact:
+    arduino_cli_install_needed: "{{ (arduino_cli_version_check.rc != 0) or (arduino_cli_version not in (arduino_cli_version_check.stdout | default(''))) or arduino_cli_update }}"
+  when: install_arduino_cli
+
+- name: Download arduino-cli release archive
+  ansible.builtin.get_url:
+    url: "{{ arduino_cli_install_url }}"
+    dest: "{{ tool_cache_dir }}/arduino-cli-{{ arduino_cli_version }}.tar.gz"
+    checksum: "{{ (arduino_cli_checksum | length > 0) | ternary('sha256:' + arduino_cli_checksum, omit) }}"
+    mode: "0644"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when:
+    - install_arduino_cli
+    - arduino_cli_install_needed
+
+- name: Extract arduino-cli release archive
+  ansible.builtin.unarchive:
+    src: "{{ tool_cache_dir }}/arduino-cli-{{ arduino_cli_version }}.tar.gz"
+    dest: "{{ tool_cache_dir }}/arduino-cli-src"
+    remote_src: false
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when:
+    - install_arduino_cli
+    - arduino_cli_install_needed
+
+- name: Locate arduino-cli binary in extracted archive
+  ansible.builtin.find:
+    paths: "{{ tool_cache_dir }}/arduino-cli-src"
+    pattern: "arduino-cli"
+    file_type: file
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: arduino_cli_find
+  when:
+    - install_arduino_cli
+    - arduino_cli_install_needed
+
+- name: Install arduino-cli binary to user bin
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ local_bin }}/arduino-cli"
+    mode: "0755"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  loop: "{{ arduino_cli_find.files | default([]) }}"
+  when:
+    - install_arduino_cli
+    - arduino_cli_install_needed
+
+- name: Note Arduino CLI is opt-in
+  ansible.builtin.debug:
+    msg: "arduino-cli is opt-in (install_arduino_cli: true). It is pinned to {{ arduino_cli_version }} from the official GitHub release. STK500/AVR ISP flashing is available through avrdude; ESP32 flashing through esptool (uv tool)."
+  when: not install_arduino_cli
+
+# ---------------------------------------------------------------------------
+# Serial device access (opt-in): dialout group + udev rules
+# ---------------------------------------------------------------------------
+- name: Add workstation user to dialout group (serial access)
+  ansible.builtin.user:
+    name: "{{ workstation_user }}"
+    groups: dialout
+    append: true
+  become: true
+  when: embedded_serial_udev
+
+- name: Install USB serial udev rules
+  ansible.builtin.copy:
+    src: udev/99-embedded-serial.rules
+    dest: /etc/udev/rules.d/99-embedded-serial.rules
+    mode: "0644"
+  become: true
+  when: embedded_serial_udev
+
+- name: Note serial udev rules are opt-in
+  ansible.builtin.debug:
+    msg: "Serial udev rules are opt-in (embedded_serial_udev: true); enable only for boards/adapters you actually use. See docs/embedded.md."
+  when: not embedded_serial_udev

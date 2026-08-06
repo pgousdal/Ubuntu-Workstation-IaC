@@ -34,11 +34,23 @@ The `video` role prints a note to this effect instead of installing plugins.
 ## Third-party OBS plugins
 
 Plugins such as Source Record, Move Transition, Advanced Scene Switcher, and
-Aitum Vertical are **never installed automatically** from unofficial sources.
-The repository tracks them as documented, versioned opt-in contracts in
-`group_vars/all.yml` (`obs_plugins`). Enabling `obs_plugins_enabled` only reports
-their status; a real install requires a versioned official artifact plus an
-explicit installation contract documented next to the artifact.
+Aitum Vertical are **never installed automatically** from unofficial sources,
+and no download URL is ever guessed. The repository tracks them in
+`group_vars/all.yml` (`obs_plugins`) as versioned **installation contracts**,
+each with:
+
+- `version` — pinned plugin version (empty = not enabled)
+- `checksum_sha256` — optional integrity pin
+- `destination` — where the plugin lands (under `~/.config/obs-studio/plugins/`)
+- `uninstall` — the exact removal command
+- `available_on_flathub` — bundled/integrated apps are marked accordingly
+
+Enabling `obs_plugins_enabled: true` only **reports** the contracts. To install
+a plugin, place its official zip at
+`files/local-apps/obs-plugins/<name>.zip`, set the plugin's `version`, and
+re-run the `content_creator` profile; the role unarchives it to
+`destination`'s parent only when an artifact exists. Bundled features (Virtual
+Camera, Browser Source, WebSocket) need no install.
 
 Check your OBS build for bundled features:
 

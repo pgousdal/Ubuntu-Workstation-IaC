@@ -1,0 +1,55 @@
+---
+# identity: resolve the workstation user and home directory.
+#
+# The user is never assumed to be the current `SUDO_USER`/`USER` env var alone,
+# and the home directory is never assumed to live under /home/<user>. Both are
+# resolved from the system account database (getent passwd), with an explicit
+# override available for unattended/CI runs. Provisioning refuses to run as
+# root without an explicit target user.
+
+- name: Resolve workstation user from explicit override when set
+  ansible.builtin.set_fact:
+    workstation_user: "{{ workstation_user_override }}"
+  when: workstation_user_override | default('') | length > 0
+
+- name: Fall back to the invoking user (sudo caller, then login user)
+  ansible.builtin.set_fact:
+    workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
+  when: workstation_user_override | default('') | length == 0
+
+- name: Refuse to provision as root or with an empty resolved user
+  ansible.builtin.assert:
+    that:
+      - workstation_user | default('') != ''
+      - workstation_user != 'root'
+    fail_msg: >-
+      Resolved workstation user is '{{ workstation_user | default('(empty)') }}'.
+      Provisioning must target an existing non-root user. Run from a normal
+      login (so SUDO_USER/USER are non-root), or set workstation_user_override
+      in inventory/localhost.yml.
+
+- name: Look up the workstation user in the system account database
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ workstation_user }}"
+  failed_when: false
+  changed_when: false
+  register: workstation_getent
+
+- name: Fail clearly when the user has no account entry
+  ansible.builtin.fail:
+    msg: "No passwd entry for workstation_user '{{ workstation_user }}'. Create the account or set workstation_user_override."
+  when: (workstation_getent is failed) or
+        (getent_passwd is not defined) or
+        (workstation_user not in getent_passwd)
+
+- name: Resolve the workstation home from the account database
+  ansible.builtin.set_fact:
+    workstation_home: "{{ getent_passwd[workstation_user][4] }}"
+  when:
+    - getent_passwd is defined
+    - workstation_user in getent_passwd
+
+- name: Report resolved identity
+  ansible.builtin.debug:
+    msg: "Provisioning for user '{{ workstation_user }}' with home '{{ workstation_home }}'."

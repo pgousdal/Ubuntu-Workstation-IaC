@@ -2,6 +2,8 @@
 - name: Provision selected workstation profile
   hosts: all
   gather_facts: true
+  vars_files:
+    - "../group_vars/all.yml"
   tasks:
     - name: Validate selected profile
       ansible.builtin.assert:

@@ -4,8 +4,12 @@ PROFILE ?= base
 
 COMPOSE_PROFILES := ai databases documentation testing web
 
-.PHONY: bootstrap check check-compose apply dry-run verify doctor test \
-        profile compose compose-down syntax
+# Validate PROFILE against the known sets before dereferencing paths.
+VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
+
+.PHONY: bootstrap check check-compose apply dry-run verify doctor doctor-json \
+        profile profile-plan compose compose-down compose-reset compose-logs \
+        compose-config syntax test integration-test
 
 ## bootstrap: install minimum host dependencies (prepare only)
 bootstrap:
@@ -15,6 +19,7 @@ bootstrap:
 syntax:
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/workstation.yml
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/profile.yml
+	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/profile_plan.yml
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/verify.yml
 
 ## check-compose: validate all Compose files with docker compose config
@@ -44,6 +49,10 @@ dry-run:
 profile:
 	ansible-playbook --diff -K -i $(INVENTORY) playbooks/profile.yml -e selected_profile=$(PROFILE)
 
+## profile-plan: print the resolved role plan for a profile (no changes)
+profile-plan:
+	ansible-playbook -i $(INVENTORY) playbooks/profile_plan.yml -e selected_profile=$(PROFILE)
+
 ## verify: run verification role (non-zero when required components are missing)
 verify:
 	ansible-playbook -K -i $(INVENTORY) playbooks/verify.yml
@@ -52,14 +61,45 @@ verify:
 doctor:
 	./scripts/doctor.sh
 
+## doctor-json: machine-readable health check (deterministic JSON)
+doctor-json:
+	./scripts/doctor.sh --json
+
 ## test: run pytest suite only
 test:
 	pytest -q
 
+## integration-test: safe containerized integration checks (no host changes)
+integration-test:
+	./scripts/integration-test.sh
+
 ## compose: start temporary dev services for a compose profile
 compose:
+	@$(MAKE) _compose_guard
 	docker compose -f compose/$(PROFILE)/compose.yml up -d
 
 ## compose-down: stop temporary dev services
 compose-down:
+	@$(MAKE) _compose_guard
 	docker compose -f compose/$(PROFILE)/compose.yml down
+
+## compose-reset: stop services and remove volumes and orphans (destructive)
+compose-reset:
+	@$(MAKE) _compose_guard
+	docker compose -f compose/$(PROFILE)/compose.yml down --volumes --remove-orphans
+
+## compose-logs: follow logs for a compose profile
+compose-logs:
+	@$(MAKE) _compose_guard
+	docker compose -f compose/$(PROFILE)/compose.yml logs -f
+
+## compose-config: print the resolved compose config for a profile
+compose-config:
+	@$(MAKE) _compose_guard
+	docker compose -f compose/$(PROFILE)/compose.yml config
+
+_compose_guard:
+	@if [ -z "$(VALID_PROFILE)" ]; then \
+	  echo "Error: PROFILE=$(PROFILE) is not a Compose profile. Valid: $(COMPOSE_PROFILES)." >&2; \
+	  exit 2; \
+	fi

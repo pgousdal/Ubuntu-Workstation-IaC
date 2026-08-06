@@ -21,10 +21,12 @@ doctor script rather than as missing.
 ```bash
 make verify       # required components must pass
 make doctor       # human-friendly health check
+make doctor-json  # deterministic machine-readable JSON
 ```
 
 `make verify` exits non-zero only when required components are missing or broken.
-Optional tools (AI CLIs, gamedev Flatpaks) are reported but never fatal.
+Optional tools (AI CLIs, gamedev Flatpaks) are reported but never fatal. Both
+`verify` and `doctor` consume the same `scripts/tool_inventory.yml`.
 
 ## 3. Authenticate your CLIs
 

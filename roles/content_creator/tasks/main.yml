@@ -2,12 +2,12 @@
 # content_creator: video/OBS foundation plus streaming assistant tooling.
 # Depends on the `video` and `developer` roles via the profile dependency model.
 
-- name: Install content-creator packages
-  ansible.builtin.apt:
-    name: "{{ content_creator_packages }}"
-    state: present
-    update_cache: true
-  become: true
+- name: Install content-creator packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ content_creator_packages }}"
+    pm_optional: "{{ content_creator_packages_optional | default([]) }}"
 
 - name: Optional LosslessCut local artifact (opt-in)
   ansible.builtin.copy:
@@ -28,11 +28,26 @@
 # OBS compatibility notes. OBS WebSocket, Browser Source and Virtual Camera are
 # bundled since OBS 28. Third-party plugins (Source Record, Move Transition,
 # Advanced Scene Switcher, Aitum Vertical) ship only through vendor channels and
-# are never auto-installed from unofficial sources. They are tracked here as
-# documented, versioned opt-in contracts.
+# are never auto-installed from unofficial sources. Each tracked plugin has a
+# documented contract (version / checksum / destination / uninstall).
 # ---------------------------------------------------------------------------
-- name: Report OBS plugin handling
+- name: Report OBS plugin contracts
   ansible.builtin.debug:
-    msg: "OBS plugin '{{ item.name }}' - {{ 'bundled in OBS Studio 28+' if item.available_on_flathub else 'manual official release only' }}: {{ item.note | default(item.contract | default('')) }}. Automated install is disabled (obs_plugins_enabled={{ obs_plugins_enabled }})."
+    msg: "OBS plugin '{{ item.name }}' (version={{ item.version | default('(unset)') }}, checksum={{ (item.checksum_sha256 | default('') | length > 0) | ternary('pinned', 'unset') }}, destination={{ item.destination | default('(bundled)') }}, uninstall={{ item.uninstall | default('n/a') }}): {{ item.note | default('') }}. Auto-install is disabled by default (obs_plugins_enabled={{ obs_plugins_enabled }})."
   loop: "{{ obs_plugins }}"
   when: obs_plugins_enabled
+
+- name: Install OBS plugins from official local artifacts (opt-in)
+  ansible.builtin.unarchive:
+    src: "files/local-apps/obs-plugins/{{ item.name | regex_replace('\\W+', '-') | lower }}.zip"
+    dest: "{{ item.destination | dirname }}"
+    remote_src: false
+  become: true
+  become_user: "{{ workstation_user }}"
+  loop: "{{ obs_plugins }}"
+  when:
+    - obs_plugins_enabled
+    - item.available_on_flathub == false
+    - item.version | default('') != ''
+    - item.destination | default('') != ''
+  changed_when: false

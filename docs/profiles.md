@@ -9,26 +9,35 @@ The model lives in `group_vars/all.yml` under `profile_roles`.
 
 | Profile | Roles applied (prerequisites first) |
 | --- | --- |
-| base | base |
-| developer | base, toolchains, developer |
-| ai | base, toolchains, ai |
-| gamedev | base, gamedev |
-| graphics | base, graphics |
-| pixelart | base, pixelart |
-| audio | base, audio |
-| video | base, video |
-| content_creator | base, video, content_creator |
-| retro | base, retro |
-| embedded | base, toolchains, embedded |
-| documentation | base, documentation |
-| networking | base, networking |
-| docker | base, docker |
+| base | identity, base |
+| developer | identity, base, toolchains, developer |
+| ai | identity, base, toolchains, ai |
+| gamedev | identity, base, gamedev |
+| graphics | identity, base, graphics |
+| pixelart | identity, base, pixelart |
+| audio | identity, base, audio |
+| video | identity, base, video |
+| content_creator | identity, base, video, content_creator |
+| retro | identity, base, retro |
+| embedded | identity, base, toolchains, embedded |
+| documentation | identity, base, documentation |
+| networking | identity, base, networking |
+| docker | identity, base, docker |
+
+To see what a profile would do **without applying anything**:
+
+```bash
+make profile-plan PROFILE=embedded
+# PROFILE=embedded ROLES=identity, base, toolchains, embedded (4 roles)
+```
 
 Notes:
 
-- **base** is a prerequisite of every profile. It installs the apt foundation,
-  the `fd` link, git-lfs for the workstation user, and the Flathub remote used by
-  later profiles.
+- **identity** is the first role of every profile. It resolves the workstation
+  user and home directory from the account database (see
+  `docs/architecture.md`).
+- **base** installs the apt foundation, the `fd` link, git-lfs for the
+  workstation user, and the Flathub remote used by later profiles.
 - **toolchains** is pulled in by `ai`, `developer`, and `embedded` because those
   profiles rely on uv tool environments (e.g. `platformio`, `esptool` for
   embedded) or Node/Node CLIs (ai, developer).
@@ -59,4 +68,6 @@ Applications not available through an official channel are handled explicitly:
   Aitum Vertical) are not auto-installed from unofficial sources. See
   [`docs/content-creator.md`](content-creator.md). WebSocket, Browser Source and
   Virtual Camera are bundled by OBS Studio ≥ 28.
-- Currently only amd64 is validated.
+- **arduino-cli** and serial udev rules are opt-in (`docs/embedded.md`).
+- Currently only amd64 is validated; other architectures warn or fail depending
+  on `allow_unsupported_arch` (`docs/architecture.md`).

@@ -4,3 +4,7 @@ all:
     workstation:
       ansible_connection: local
       ansible_host: localhost
+      # Optional: force provisioning for a specific non-root user instead of the
+      # invoking user. The identity role resolves the home directory from the
+      # system account database, so a custom home is respected automatically.
+      # workstation_user_override: alice

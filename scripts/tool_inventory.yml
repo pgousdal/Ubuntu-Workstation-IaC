@@ -1,0 +1,43 @@
+# Single source of truth for installed-tool health checks.
+#
+# Consumed by:
+#   - scripts/doctor.sh   (human output and `--json`)
+#   - roles/verify/tasks  (Ansible verification)
+#
+# Each tool:  name, category (required | optional), command (exit 0 = present),
+# and optional known_paths (paths that, if they exist, mean the tool is present
+# but needs a new login session because PATH/group membership are not active).
+#
+# Keep the node-install path in sync with `mise_node_version` in
+# group_vars/all.yml; the CI suite asserts this. Doctor/verify must stay aligned
+# with the roles that install each tool.
+
+node_install_base: "$HOME/.local/share/mise/installs/node/22.23.2"
+tools:
+  - {name: git, category: required, command: "git --version"}
+  - {name: git-lfs, category: required, command: "git lfs version"}
+  - {name: gh, category: required, command: "gh --version"}
+  - {name: rg, category: required, command: "rg --version"}
+  - {name: fdfind, category: required, command: "command -v fdfind"}
+  - {name: uv, category: required, command: "uv --version", known_paths: ["$HOME/.local/bin/uv"]}
+  - {name: mise, category: required, command: "mise --version", known_paths: ["$HOME/.local/bin/mise"]}
+  - {name: node, category: required, command: "node --version", known_paths: ["$HOME/.local/share/mise/shims/node"]}
+  - {name: npm, category: required, command: "npm --version", known_paths: ["$HOME/.local/share/mise/shims/npm"]}
+  - {name: pnpm, category: required, command: "pnpm --version", known_paths: ["$HOME/.local/share/mise/shims/pnpm"]}
+  - {name: docker, category: required, command: "docker --version"}
+  - {name: docker-compose, category: required, command: "docker compose version"}
+  - {name: cmake, category: required, command: "cmake --version"}
+  - {name: clang, category: required, command: "clang --version"}
+  - {name: openocd, category: required, command: "openocd --version"}
+  - {name: ffmpeg, category: required, command: "ffmpeg -version"}
+  - {name: blender, category: required, command: "blender --version"}
+  - {name: obs, category: required, command: "obs --version"}
+  - {name: HandBrakeCLI, category: required, command: "HandBrakeCLI --version"}
+  - {name: avrdude, category: required, command: "command -v avrdude"}
+  - {name: codex, category: optional, command: "codex --version", known_paths: ["$HOME/.local/bin/codex", "$HOME/.local/share/mise/shims/codex"]}
+  - {name: claude, category: optional, command: "claude --version", known_paths: ["$HOME/.local/bin/claude", "$HOME/.local/share/mise/shims/claude"]}
+  - {name: gemini, category: optional, command: "gemini --version", known_paths: ["$HOME/.local/bin/gemini", "$HOME/.local/share/mise/shims/gemini"]}
+  - {name: opencode, category: optional, command: "opencode --version", known_paths: ["$HOME/.local/bin/opencode", "$HOME/.local/share/mise/shims/opencode"]}
+  - {name: aider, category: optional, command: "aider --version", known_paths: ["$HOME/.local/bin/aider"]}
+  - {name: mmdc, category: optional, command: "mmdc --version", known_paths: ["$HOME/.local/bin/mmdc", "$HOME/.local/share/mise/shims/mmdc"]}
+  - {name: pinokio, category: optional, command: "command -v pinokio"}

@@ -5,6 +5,13 @@
       - ansible_facts.distribution in supported_distributions
     fail_msg: "This playbook only supports Ubuntu. Detected: {{ ansible_facts.distribution }}"
 
+- name: Assert supported architecture
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture in supported_architectures
+    fail_msg: "This playbook is validated for architectures: {{ supported_architectures | join(', ') }}. Detected: {{ ansible_facts.architecture }}. Set allow_unsupported_arch: true only for intentional best-effort (unvalidated) runs."
+  when: not allow_unsupported_arch
+
 - name: Report unsupported release warning
   ansible.builtin.debug:
     msg: "Ubuntu {{ ansible_facts.distribution_version }} is not in the supported release list ({{ supported_releases | join(', ') }}). Provisioning continues, but it is not validated upstream."
@@ -16,26 +23,12 @@
     cache_valid_time: 3600
   become: true
 
-- name: Check availability of base packages in the archive
-  ansible.builtin.command:
-    argv: [apt-cache, show, "{{ item }}"]
-  loop: "{{ base_packages }}"
-  become: true
-  changed_when: false
-  failed_when: false
-  register: base_apt_checks
-
-- name: Install available base packages
-  ansible.builtin.apt:
-    name: "{{ base_apt_checks.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
-    state: present
-  become: true
-
-- name: Warn about unavailable base packages
-  ansible.builtin.debug:
-    msg: "Package '{{ item.item }}' is not available in the Ubuntu archive for release '{{ ansible_facts.distribution_release }}'. Skipping. See docs/profiles.md for fallback options."
-  loop: "{{ base_apt_checks.results | selectattr('rc', 'ne', 0) | list }}"
-  when: base_apt_checks.results | selectattr('rc', 'ne', 0) | list | length > 0
+- name: Install base packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ base_packages }}"
+    pm_optional: "{{ base_packages_optional | default([]) }}"
 
 - name: Create fd link
   ansible.builtin.file:

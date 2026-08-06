@@ -1,0 +1,23 @@
+# Opt-in USB serial udev rules for the embedded workstation profile.
+# Installed at /etc/udev/rules.d/99-embedded-serial.rules only when
+# `embedded_serial_udev: true`. Grants the `dialout` group rw access to common
+# USB-serial adapters and development boards.
+#
+# Enable only the vendor IDs you actually use. After installing, reload rules:
+#   sudo udevadm control --reload-rules && sudo udevadm trigger
+
+# CP210x USB-to-UART (e.g. ESP32 dev boards)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="10c4", MODE="0660", GROUP="dialout"
+# Silicon Labs / FTDI FT232/FT2232
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", MODE="0660", GROUP="dialout"
+# CH340/CH341 (common clones)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", MODE="0660", GROUP="dialout"
+# Arduino Mega 2560 / Uno (CDC) and STM32
+SUBSYSTEM=="tty", ATTRS{idVendor}=="2341", MODE="0660", GROUP="dialout"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0483", MODE="0660", GROUP="dialout"
+# ST-LINK V2 (STM32 SWD debug)
+SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="3748", MODE="0660", GROUP="dialout"
+# J-Link (SEGGER)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1366", MODE="0660", GROUP="dialout"
+# Teensy (PJRC)
+SUBSYSTEM=="tty", ATTRS{idVendor}=="16c0", MODE="0660", GROUP="dialout"

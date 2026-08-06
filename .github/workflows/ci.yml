@@ -29,6 +29,7 @@ jobs:
         run: |
           ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/workstation.yml
           ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/profile.yml
+          ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/profile_plan.yml
           ansible-playbook --syntax-check -i inventory/localhost.yml playbooks/verify.yml
 
       - name: Repository test suite (static validation only)

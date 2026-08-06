@@ -4,12 +4,24 @@
 
 Probably no fresh login session. Log out and log back in so the new group
 memberships and shell hooks apply, then re-run. The doctor script classifies this
-as `requires new login`, not as missing.
+as `requires new login`, not as missing. For machine-readable output:
 
-## `make profile` says the profile is unknown
+```bash
+make doctor-json      # deterministic JSON on stdout, non-zero exit when required missing
+```
+
+## `make profile-plan` / `make profile` says the profile is unknown
 
 The name must match a key in `profile_roles` in `group_vars/all.yml`. The valid
 list is printed by the error and documented in `docs/profiles.md`.
+
+## A package is not available on this Ubuntu release
+
+The shared `roles/apt_mgmt` mechanism checks `apt-cache` first. **Required**
+packages fail provisioning with the package name and release; **optional**
+packages warn and are skipped. If a package is genuinely absent on your release,
+add a documented opt-in path (local artifact or pinned official `get_url`)
+instead of guessing a mirror URL. See `docs/packages.md`.
 
 ## Ansible prompts for a sudo password
 
@@ -24,16 +36,20 @@ reserved passwordless sudo.
 
 ## A package is not available on this Ubuntu release
 
-The `base` role checks `apt-cache` first and logs a warning with the package
-name and release rather than failing silently. If a package is genuinely absent
-on your release, add a documented opt-in path (local artifact) instead of
-guessing a mirror URL. See `docs/profiles.md`.
+The shared `roles/apt_mgmt` mechanism checks `apt-cache` first. **Required**
+packages fail provisioning with the package name and release; **optional**
+packages warn and are skipped. If a package is genuinely absent on your release,
+add a documented opt-in path (local artifact or pinned official `get_url`)
+instead of guessing a mirror URL. See `docs/packages.md`.
 
-## A Flatpak app is skipped
+## A Flatpak app is skipped or provisioning fails
 
-Roles query `flatpak remote-info` before installing and skip with a warning if
-the app is not on the selected remote. Recheck the ID on Flathub and that the
-remote is added (`flatpak remote-add --if-not-exists flathub ...`).
+Roles query `flatpak remote-info` before installing. **Required** apps fail
+provisioning if they are not on the remote; **optional** apps warn with a
+fallback hint and are skipped. Recheck the ID on Flathub and that the remote is
+added (`flatpak remote-add --if-not-exists flathub ...`). LDtk is intentionally
+optional because it is not on Flathub yet — use its official Linux build. See
+`docs/flatpak.md`.
 
 ## Docker services will not start
 

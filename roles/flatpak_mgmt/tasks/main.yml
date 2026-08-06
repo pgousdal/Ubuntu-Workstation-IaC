@@ -1,0 +1,36 @@
+---
+# flatpak_mgmt: shared Flatpak availability mechanism.
+#
+# Driven by a role-injected `fm_apps` list of typed entries:
+#   { id: <Flathub app ID>, required: <bool>, fallback: <hint> }
+# flatpak remote-info is queried first; required apps fail loudly when missing
+# on the remote, optional apps warn and skip. Nothing is installed silently.
+
+- name: Check availability of Flatpak applications
+  ansible.builtin.command:
+    argv: [flatpak, remote-info, --system, "{{ flatpak_remote }}", "{{ item.id }}"]
+  become: true
+  changed_when: false
+  failed_when: false
+  loop: "{{ fm_apps }}"
+  register: fm_checks
+
+- name: Fail when a required Flatpak is unavailable
+  ansible.builtin.fail:
+    msg: "Required Flatpak '{{ item.item.id }}' is not available on remote '{{ flatpak_remote }}'. Recheck the ID on Flathub; see docs/flatpak.md."
+  loop: "{{ fm_checks.results }}"
+  when: item.item.required and item.rc != 0
+
+- name: Install available Flatpak applications
+  ansible.builtin.command:
+    argv: [flatpak, install, --system, --noninteractive, "{{ flatpak_remote }}", "{{ item.item.id }}"]
+  become: true
+  changed_when: false
+  loop: "{{ fm_checks.results }}"
+  when: item.rc == 0
+
+- name: Warn about unavailable optional Flatpaks
+  ansible.builtin.debug:
+    msg: "Flatpak '{{ item.item.id }}' was not found on remote '{{ flatpak_remote }}'. Skipped (optional). {{ item.item.fallback | default('See docs/flatpak.md.') }}"
+  loop: "{{ fm_checks.results }}"
+  when: (not item.item.required) and item.rc != 0

@@ -1,7 +1,14 @@
 ---
+- name: Load the shared tool inventory
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../scripts/tool_inventory.yml"
+    name: tool_inventory
+
 - name: Build verification PATH
   ansible.builtin.set_fact:
     verify_path: "{{ workstation_home }}/.local/bin:{{ workstation_home }}/.local/share/mise/shims:{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin:/usr/bin:/bin"
+    verify_required: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | map(attribute='command') | list }}"
+    verify_optional: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'optional') | map(attribute='command') | list }}"
 
 - name: Run required verification commands
   ansible.builtin.shell: |

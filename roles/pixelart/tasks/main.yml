@@ -1,30 +1,14 @@
 ---
-- name: Install pixel-art packages
-  ansible.builtin.apt:
-    name: "{{ pixelart_apt_packages }}"
-    state: present
-    update_cache: true
-  become: true
+- name: Install pixel-art packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ pixelart_apt_packages }}"
+    pm_optional: "{{ pixelart_apt_packages_optional | default([]) }}"
 
-- name: Check availability of pixel-art Flatpaks
-  ansible.builtin.command:
-    argv: [flatpak, remote-info, --system, "{{ flatpak_remote }}", "{{ item }}"]
-  loop: "{{ pixelart_flatpak_apps }}"
-  become: true
-  changed_when: false
-  failed_when: false
-  register: pixelart_flatpak_checks
-
-- name: Install available pixel-art Flatpaks
-  ansible.builtin.command:
-    argv: [flatpak, install, --system, --noninteractive, "{{ flatpak_remote }}", "{{ item.item }}"]
-  loop: "{{ pixelart_flatpak_checks.results }}"
-  become: true
-  changed_when: false
-  when: item.rc == 0
-
-- name: Warn about unavailable pixel-art Flatpaks
-  ansible.builtin.debug:
-    msg: "Flatpak '{{ item.item }}' was not found on remote '{{ flatpak_remote }}'. Skipped. See docs/profiles.md for fallback options."
-  loop: "{{ pixelart_flatpak_checks.results }}"
-  when: item.rc != 0
+- name: Install pixel-art Flatpaks (typed availability model)
+  ansible.builtin.include_role:
+    name: flatpak_mgmt
+  vars:
+    fm_apps: "{{ pixelart_flatpak_apps }}"
+  when: flatpak_install_optional

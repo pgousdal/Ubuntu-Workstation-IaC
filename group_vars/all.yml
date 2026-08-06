@@ -1,15 +1,29 @@
 ---
 # Identity --------------------------------------------------------------------
+# The workstation user and home directory are resolved at runtime by the
+# `identity` role (the first role of every profile) from the system account
+# database via `getent passwd`, so the home is never assumed to be /home/<user>.
+# Provisioning refuses to run as root without an explicit target user.
+#
+# Set workstation_user_override to force a specific non-root user (e.g. in
+# inventory/localhost.yml) for unattended or CI runs.
+workstation_user_override: ""
+# Fallbacks below are overridden by the identity role.
 workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
 workstation_home: "{{ '/home/' + workstation_user }}"
 
 # Supported platforms ---------------------------------------------------------
-# amd64 (x86_64) is the primary target. arm64 installers are provided where the
-# vendor ships them, but the role set is only validated on amd64.
+# amd64 (x86_64) is the primary and only validated target. arm64 installers are
+# provided by uv/mise where the vendor ships them, but the role set is only
+# validated on amd64.
 supported_distributions: [Ubuntu]
+supported_architectures: ["x86_64"]
+# Hard-fail on unsupported architecture unless this is intentionally set to
+# true for best-effort provisioning (documented, unvalidated).
+allow_unsupported_arch: false
 # Distribution major versions that are considered officially supported. Anything
-# else will produce a warning rather than a hard error so earlier releases do not
-# break unexpectedly.
+# else produces a warning rather than a hard error so newer LTS lines do not
+# break unexpectedly, but it is not validated upstream.
 supported_releases: ["24.04"]
 
 # ---------------------------------------------------------------------------
@@ -20,20 +34,20 @@ supported_releases: ["24.04"]
 # without a prior full installation.
 # ---------------------------------------------------------------------------
 profile_roles:
-  base: [base]
-  developer: [base, toolchains, developer]
-  ai: [base, toolchains, ai]
-  gamedev: [base, gamedev]
-  graphics: [base, graphics]
-  pixelart: [base, pixelart]
-  audio: [base, audio]
-  video: [base, video]
-  content_creator: [base, video, content_creator]
-  retro: [base, retro]
-  embedded: [base, toolchains, embedded]
-  documentation: [base, documentation]
-  networking: [base, networking]
-  docker: [base, docker]
+  base: [identity, base]
+  developer: [identity, base, toolchains, developer]
+  ai: [identity, base, toolchains, ai]
+  gamedev: [identity, base, gamedev]
+  graphics: [identity, base, graphics]
+  pixelart: [identity, base, pixelart]
+  audio: [identity, base, audio]
+  video: [identity, base, video]
+  content_creator: [identity, base, video, content_creator]
+  retro: [identity, base, retro]
+  embedded: [identity, base, toolchains, embedded]
+  documentation: [identity, base, documentation]
+  networking: [identity, base, networking]
+  docker: [identity, base, docker]
 
 # Canonical list of selectable profiles (used by tests and documentation).
 selectable_profiles: "{{ profile_roles.keys() | list }}"
@@ -71,10 +85,14 @@ base_packages:
   - zoxide
   - hyperfine
 
+# Optional base packages: installed only when available in the archive, with a
+# warning otherwise. Required packages above fail loudly when unavailable.
+base_packages_optional: []
+
 # flatpak remote used for optional desktop applications.
 flatpak_remote: flathub
 # Install flathub remote and Flatpak desktop applications.
-flatpak_optional_install: true
+flatpak_install_optional: true
 
 # ---------------------------------------------------------------------------
 # developer
@@ -186,25 +204,40 @@ pinokio_deb_filename: ""
 # docker
 # ---------------------------------------------------------------------------
 docker_add_user_to_group: true
+# Configure /etc/docker/daemon.json to cap per-container log size.
+docker_log_limit: true
 
 # ---------------------------------------------------------------------------
 # gamedev / flatpak profiles
 # ---------------------------------------------------------------------------
-# License/opt-in or .NET caveat: GodotSharp is an unofficial Flathub build; see
-# docs. All Flatpaks are only installed when available on the selected remote
-# (never silently failed).
+# Flatpak apps use a typed structure: `id` (Flathub app ID), `required`
+# (fail when unavailable on the remote) vs optional (warn and skip), and a
+# short `fallback` hint for optional apps. `flatpak remote-info` is always
+# queried first; nothing is installed silently.
 gamedev_apt_packages: [tiled, blender]
 gamedev_flatpak_apps:
-  - org.godotengine.Godot
-  - org.godotengine.GodotSharp
-  - org.renpy.RenPy
-  - io.ldtk.LDtktk
+  - id: org.godotengine.Godot
+    required: true
+  - id: org.godotengine.GodotSharp
+    required: false
+    fallback: "Unofficial Flathub build (.NET); see docs/flatpak.md"
+  - id: org.renpy.RenPy
+    required: true
+  - id: io.ldtk.LDtk
+    required: false
+    fallback: "LDtk has no Flathub package yet (deepnight/ldtk#625); use the official Linux build from https://ldtk.io/download/"
 
 pixelart_apt_packages: [grafx2]
 pixelart_flatpak_apps:
-  - org.aseprite.Aseprite
-  - com.github.libresprite.LibreSprite
-  - com.orama_interactive.Pixelorama
+  - id: org.aseprite.Aseprite
+    required: true
+  - id: com.github.libresprite.LibreSprite
+    required: true
+  - id: com.orama_interactive.Pixelorama
+    required: true
+
+# Flatpak apps checked by the verify role (derived from the typed lists).
+verify_flatpak_apps: "{{ (gamedev_flatpak_apps + pixelart_flatpak_apps) | map(attribute='id') | list }}"
 
 # Dialogic is project scoped. Enable per-Godot-project installation by setting
 # dialogic_install true, dialogic_archive (a ZIP filename under
@@ -243,6 +276,22 @@ embedded_packages:
   - dfu-util
   - picocom
   - minicom
+
+# Arduino CLI is not packaged in Ubuntu's archive; it is installed as an
+# opt-in pinned binary from the official GitHub release (get_url), never from
+# a piped installer script. STK500/AVR ISP flashing is covered by `avrdude`
+# (from embedded_packages); `arduino-cli` is the modern toolchain frontend.
+install_arduino_cli: false
+arduino_cli_version: "1.5.1"
+arduino_cli_checksum: ""   # optional "sha256 hex"; empty disables verification
+arduino_cli_install_url: "https://github.com/arduino/arduino-cli/releases/download/v{{ arduino_cli_version }}/arduino-cli_{{ arduino_cli_version }}_Linux_64bit.tar.gz"
+# Set true to force re-download/reinstall of the pinned arduino-cli.
+arduino_cli_update: false
+
+# Opt-in serial device access: add the workstation user to the `dialout` group
+# and install a udev rule granting that group access to common USB-serial
+# adapters (CP210x, FTDI, CH340/CH341, Arduino, ST-LINK, J-Link, Teensy).
+embedded_serial_udev: false
 
 retro_packages:
   - fs-uae
@@ -284,32 +333,62 @@ content_creator_packages:
   - imagemagick
   - libimage-exiftool-perl
 
-# Optional OBS plugins. These are NOT installed from unofficial sources. When a
-# plugin provides an official, versioned artifact you may place it in
-# install_from_local and document the installation contract. Everything here is
-# disabled by default and only informational/verification-related.
+# Optional OBS plugins. These are NOT installed from unofficial sources, and
+# never downloaded from a guessed URL. Each entry documents the installation
+# contract: version, checksum, destination and uninstall command. When a plugin
+# provides an official, versioned artifact, place it under
+# files/local-apps/obs-plugins/ and enable it explicitly; the content_creator
+# role only reports the contract unless a matching artifact is present.
 obs_plugins_enabled: false
 obs_plugins:
   - name: Source Record
     available_on_flathub: false
-    contract: "Manual official release only; see docs/content-creator.md"
+    version: ""
+    checksum_sha256: ""
+    destination: "{{ workstation_home }}/.config/obs-studio/plugins/source-record"
+    uninstall: "rm -rf {{ workstation_home }}/.config/obs-studio/plugins/source-record"
+    note: "Manual official release only; see docs/content-creator.md"
   - name: Move Transition
     available_on_flathub: false
-    contract: "Manual official release only; see docs/content-creator.md"
+    version: ""
+    checksum_sha256: ""
+    destination: "{{ workstation_home }}/.config/obs-studio/plugins/move-transition"
+    uninstall: "rm -rf {{ workstation_home }}/.config/obs-studio/plugins/move-transition"
+    note: "Manual official release only; see docs/content-creator.md"
   - name: Advanced Scene Switcher
     available_on_flathub: false
-    contract: "Manual official release only; see docs/content-creator.md"
+    version: ""
+    checksum_sha256: ""
+    destination: "{{ workstation_home }}/.config/obs-studio/plugins/advanced-scene-switcher"
+    uninstall: "rm -rf {{ workstation_home }}/.config/obs-studio/plugins/advanced-scene-switcher"
+    note: "Manual official release only; see docs/content-creator.md"
   - name: Aitum Vertical
     available_on_flathub: false
-    contract: "Manual official release only; see docs/content-creator.md"
+    version: ""
+    checksum_sha256: ""
+    destination: "{{ workstation_home }}/.config/obs-studio/plugins/aitum-vertical"
+    uninstall: "rm -rf {{ workstation_home }}/.config/obs-studio/plugins/aitum-vertical"
+    note: "Manual official release only; see docs/content-creator.md"
   - name: OBS Virtual Camera
     available_on_flathub: true
+    version: "bundled"
+    checksum_sha256: ""
+    destination: ""
+    uninstall: ""
     note: "Bundled by OBS Studio since 28; no plugin install needed"
   - name: Browser Source
     available_on_flathub: true
+    version: "bundled"
+    checksum_sha256: ""
+    destination: ""
+    uninstall: ""
     note: "Bundled by OBS Studio since 28; no plugin install needed"
   - name: OBS Websocket
     available_on_flathub: true
+    version: "bundled"
+    checksum_sha256: ""
+    destination: ""
+    uninstall: ""
     note: "Bundled by OBS Studio since 28; no plugin install needed"
 
 # LosslessCut is not packaged for Ubuntu; opt-in local artifact only.

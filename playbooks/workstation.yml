@@ -2,6 +2,8 @@
 - name: Provision complete Ubuntu DevStation
   hosts: all
   gather_facts: true
+  vars_files:
+    - "../group_vars/all.yml"
   tasks:
     - name: Resolve the union of all profile roles
       ansible.builtin.set_fact:

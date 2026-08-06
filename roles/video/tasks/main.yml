@@ -1,10 +1,10 @@
 ---
-- name: Install video packages
-  ansible.builtin.apt:
-    name: "{{ video_packages }}"
-    state: present
-    update_cache: true
-  become: true
+- name: Install video packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ video_packages }}"
+    pm_optional: "{{ video_packages_optional | default([]) }}"
 
 - name: Note bundled OBS features
   ansible.builtin.debug:

@@ -1,0 +1,16 @@
+---
+- name: Show the resolved role plan for a profile (no changes)
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - "../group_vars/all.yml"
+  tasks:
+    - name: Validate selected profile
+      ansible.builtin.assert:
+        that:
+          - selected_profile in profile_roles
+        fail_msg: "Unknown profile '{{ selected_profile }}'. Valid profiles: {{ profile_roles.keys() | join(', ') }}"
+
+    - name: Print resolved role plan
+      ansible.builtin.debug:
+        msg: "PROFILE={{ selected_profile }} ROLES={{ profile_roles[selected_profile] | join(', ') }} ({{ profile_roles[selected_profile] | length }} roles)"

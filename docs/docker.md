@@ -33,6 +33,7 @@ containers when done:
 
 ```bash
 make compose-down PROFILE=databases
+make compose-reset PROFILE=databases    # also delete named volumes
 ```
 
 Data persists in named volumes (`postgres_data`, `redis_data`, `mariadb_data`).
@@ -49,6 +50,31 @@ All Compose files are validated with `docker compose config`:
 ```bash
 make check-compose
 ```
+
+## Controlling services
+
+All Compose targets validate `PROFILE` against the known Compose projects and
+refuse unknown values:
+
+```bash
+make compose PROFILE=databases            # start
+make compose-down PROFILE=databases       # stop
+make compose-logs PROFILE=databases       # follow logs
+make compose-config PROFILE=databases     # print resolved config
+```
+
+Reset removes containers **and their named volumes** (destructive — data is
+lost):
+
+```bash
+make compose-reset PROFILE=databases
+```
+
+## Docker daemon hardening
+
+`docker_log_limit: true` (default) writes `/etc/docker/daemon.json` to cap
+per-container log files at 20 MiB / 3 files so runaway logs cannot fill a disk.
+Restart the docker service after changing it.
 
 ## Docker group security
 

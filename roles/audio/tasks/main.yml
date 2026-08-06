@@ -1,11 +1,7 @@
 ---
-- name: Install native audio tools
-  ansible.builtin.apt:
-    name: "{{ audio_packages }}"
-    state: present
-    update_cache: true
-  become: true
-
-- name: Report optional tracker tools
-  ansible.builtin.debug:
-    msg: "Furnace, OpenMPT, FamiStudio and ChipTone use versioned local artifacts documented under files/local-apps/."
+- name: Install audio packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ audio_packages }}"
+    pm_optional: "{{ audio_packages_optional | default([]) }}"

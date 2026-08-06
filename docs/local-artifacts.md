@@ -20,6 +20,7 @@ keep binaries out of the repository (only their READMEs are tracked).
 | Pinokio `.deb` | `install_pinokio`, `pinokio_deb_filename` | ai |
 | LosslessCut AppImage | `install_losslesscut`, `losslesscut_artifact_path` | content_creator |
 | Dialogic ZIP | `dialogic_install`, `dialogic_archive`, `dialogic_project_path` | gamedev (per-project) |
+| OBS plugin ZIP | `obs_plugins_enabled` + per-plugin `version` | content_creator |
 
 Any other application placed here is out of scope for automation and is managed
 manually; keep the artifact official and versioned and document it.
