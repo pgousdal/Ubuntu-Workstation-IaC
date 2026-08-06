@@ -5,3 +5,7 @@
     state: present
     update_cache: true
   become: true
+
+- name: Note bundled OBS features
+  ansible.builtin.debug:
+    msg: "OBS Studio bundles WebSocket, Browser Source and Virtual Camera since release 28; no third-party plugin is required for these."

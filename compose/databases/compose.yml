@@ -1,20 +1,59 @@
+name: devstation-databases
+
+# Temporary development databases only. These are NOT production services and
+# are never installed as native Ubuntu packages. Stop them with:
+#   make compose-down PROFILE=databases
 services:
   postgres:
-    image: postgres:17
+    image: postgres:${POSTGRES_TAG:-17}
+    restart: unless-stopped
     environment:
-      POSTGRES_PASSWORD: devonly
-      POSTGRES_USER: dev
-      POSTGRES_DB: dev
-    ports: ["127.0.0.1:5432:5432"]
-    volumes: [postgres_data:/var/lib/postgresql/data]
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devonly}
+      POSTGRES_USER: ${POSTGRES_USER:-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-dev}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   redis:
-    image: redis:8
-    ports: ["127.0.0.1:6379:6379"]
+    image: redis:${REDIS_TAG:-7-alpine}
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   mariadb:
-    image: mariadb:11
+    image: mariadb:${MARIADB_TAG:-11}
+    restart: unless-stopped
     environment:
-      MARIADB_ROOT_PASSWORD: devonly
-      MARIADB_DATABASE: dev
-    ports: ["127.0.0.1:3306:3306"]
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-devonly}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-dev}
+    ports:
+      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h 127.0.0.1 -uroot -p$${MARIADB_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
 volumes:
   postgres_data:
+  redis_data:
+  mariadb_data:

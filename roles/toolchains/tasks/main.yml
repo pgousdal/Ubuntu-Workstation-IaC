@@ -1,61 +1,153 @@
 ---
-- name: Check uv
-  ansible.builtin.stat:
-    path: "{{ workstation_home }}/.local/bin/uv"
-  register: uv_bin
+# Toolchains role: uv (Python runtimes + CLI tools) and mise (Node.js).
+# External installers are downloaded with get_url from pinned official GitHub
+# releases into a user-owned cache, never by piping a remote script to a shell.
 
-- name: Install uv
-  ansible.builtin.shell: curl -LsSf https://astral.sh/uv/install.sh | sh
-  args:
-    executable: /bin/bash
+- name: Record tool directories and installer architecture
+  ansible.builtin.set_fact:
+    tool_cache_dir: "{{ workstation_home }}/.cache/devstation"
+    uv_arch: "{{ 'x86_64' if ansible_facts.architecture == 'x86_64' else 'aarch64' }}"
+    mise_arch: "{{ 'x64' if ansible_facts.architecture == 'x86_64' else 'arm64' }}"
+
+- name: Ensure user tool cache exists
+  ansible.builtin.file:
+    path: "{{ tool_cache_dir }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
   become: true
   become_user: "{{ workstation_user }}"
-  environment:
-    HOME: "{{ workstation_home }}"
-  when: not uv_bin.stat.exists
 
-- name: Install Python versions
+# ---------------------------------------------------------------------------
+# uv
+# ---------------------------------------------------------------------------
+- name: Check existing uv version
   ansible.builtin.command:
-    argv: ["{{ workstation_home }}/.local/bin/uv", python, install, "{{ item }}"]
-  loop: "{{ uv_python_versions }}"
+    argv: ["{{ local_bin }}/uv", --version]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
   changed_when: false
+  failed_when: false
+  register: uv_version_check
 
-- name: Install uv tools
+- name: Set whether uv must be (re)installed
+  ansible.builtin.set_fact:
+    uv_install_needed: "{{ (uv_version_check.rc != 0) or (uv_version not in (uv_version_check.stdout | default(''))) or uv_update }}"
+
+- name: Download uv release archive
+  ansible.builtin.get_url:
+    url: "{{ uv_install_url }}"
+    dest: "{{ tool_cache_dir }}/uv-{{ uv_version }}.tar.gz"
+    checksum: "{{ (uv_checksum | length > 0) | ternary('sha256:' + uv_checksum, omit) }}"
+    mode: "0644"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: uv_install_needed
+
+- name: Extract uv release archive
+  ansible.builtin.unarchive:
+    src: "{{ tool_cache_dir }}/uv-{{ uv_version }}.tar.gz"
+    dest: "{{ tool_cache_dir }}/uv-src"
+    remote_src: false
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: uv_install_needed
+
+- name: Locate uv binary in extracted archive
+  ansible.builtin.find:
+    paths: "{{ tool_cache_dir }}/uv-src"
+    pattern: "uv"
+    file_type: file
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: uv_find
+  when: uv_install_needed
+
+- name: Install uv binary to user bin
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ local_bin }}/uv"
+    mode: "0755"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  loop: "{{ uv_find.files | default([]) }}"
+  when: uv_install_needed
+
+# ---------------------------------------------------------------------------
+# mise
+# ---------------------------------------------------------------------------
+- name: Check existing mise version
   ansible.builtin.command:
-    argv: ["{{ workstation_home }}/.local/bin/uv", tool, install, "{{ item }}"]
-  loop: "{{ uv_tools }}"
+    argv: ["{{ local_bin }}/mise", --version]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
-    PATH: "{{ workstation_home }}/.local/bin:/usr/bin:/bin"
-  register: uv_tool
-  changed_when: "'Installed' in uv_tool.stdout or 'Updated' in uv_tool.stdout"
-  failed_when: uv_tool.rc != 0 and 'already installed' not in (uv_tool.stderr | lower)
+  changed_when: false
+  failed_when: false
+  register: mise_version_check
 
-- name: Check mise
-  ansible.builtin.stat:
-    path: "{{ workstation_home }}/.local/bin/mise"
-  register: mise_bin
+- name: Set whether mise must be (re)installed
+  ansible.builtin.set_fact:
+    mise_install_needed: "{{ (mise_version_check.rc != 0) or (mise_version not in (mise_version_check.stdout | default(''))) or mise_update }}"
 
-- name: Install mise
-  ansible.builtin.shell: curl https://mise.run | sh
-  args:
-    executable: /bin/bash
+- name: Download mise release archive
+  ansible.builtin.get_url:
+    url: "{{ mise_install_url }}"
+    dest: "{{ tool_cache_dir }}/mise-{{ mise_version }}.tar.gz"
+    checksum: "{{ (mise_checksum | length > 0) | ternary('sha256:' + mise_checksum, omit) }}"
+    mode: "0644"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
   become: true
   become_user: "{{ workstation_user }}"
-  environment:
-    HOME: "{{ workstation_home }}"
-  when: not mise_bin.stat.exists
+  when: mise_install_needed
 
-- name: Configure shell
+- name: Extract mise release archive
+  ansible.builtin.unarchive:
+    src: "{{ tool_cache_dir }}/mise-{{ mise_version }}.tar.gz"
+    dest: "{{ tool_cache_dir }}/mise-src"
+    remote_src: false
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: mise_install_needed
+
+- name: Locate mise binary in extracted archive
+  ansible.builtin.find:
+    paths: "{{ tool_cache_dir }}/mise-src"
+    pattern: "mise"
+    file_type: file
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: mise_find
+  when: mise_install_needed
+
+- name: Install mise binary to user bin
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ local_bin }}/mise"
+    mode: "0755"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  loop: "{{ mise_find.files | default([]) }}"
+  when: mise_install_needed
+
+# ---------------------------------------------------------------------------
+# shell integration
+# ---------------------------------------------------------------------------
+- name: Configure workstation shell
   ansible.builtin.blockinfile:
     path: "{{ workstation_home }}/.bashrc"
-    marker: "# {mark} DEVSTATION IAC"
+    marker: "# {mark} DEVSTATION TOOLCHAIN"
     block: |
       export PATH="$HOME/.local/bin:$PATH"
       eval "$("$HOME/.local/bin/mise" activate bash)"
@@ -64,37 +156,99 @@
     create: true
     owner: "{{ workstation_user }}"
     group: "{{ workstation_user }}"
+    mode: "0644"
   become: true
 
-- name: Install Node LTS
+# ---------------------------------------------------------------------------
+# Node.js via mise + Corepack pnpm
+# ---------------------------------------------------------------------------
+- name: Check installed Node version directory
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin/node"
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: node_install_dir
+
+- name: Install configured Node version through mise
   ansible.builtin.command:
-    argv: ["{{ workstation_home }}/.local/bin/mise", use, --global, "node@{{ mise_node_version }}"]
+    argv: ["{{ local_bin }}/mise", "install", "node@{{ mise_node_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: true
+  when: (not node_install_dir.stat.exists) or mise_node_update
+
+- name: Set configured Node as mise global default
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", "use", "--global", "node@{{ mise_node_version }}"]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
   changed_when: false
+  when: (not node_install_dir.stat.exists) or mise_node_update
 
-- name: Resolve Node
+- name: Resolve Node bin directory
   ansible.builtin.command:
-    argv: ["{{ workstation_home }}/.local/bin/mise", which, node]
+    argv: ["{{ local_bin }}/mise", "which", "node"]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
-  register: node_path
   changed_when: false
+  register: node_which
 
-- name: Set Node bin
+- name: Record Node bin directory
   ansible.builtin.set_fact:
-    node_bin: "{{ node_path.stdout | dirname }}"
+    node_bin: "{{ node_which.stdout | dirname }}"
 
-- name: Enable pnpm
+- name: Check for Corepack-managed pnpm
+  ansible.builtin.stat:
+    path: "{{ node_bin }}/pnpm"
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: pnpm_stat
+
+- name: Enable pnpm through Corepack
   ansible.builtin.command:
-    argv: ["{{ node_bin }}/corepack", enable, pnpm]
+    argv: ["{{ node_bin }}/corepack", "enable", "pnpm"]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
     PATH: "{{ node_bin }}:/usr/bin:/bin"
   changed_when: false
+  when: not pnpm_stat.stat.exists
+
+# ---------------------------------------------------------------------------
+# uv: Python runtimes and CLI tools
+# ---------------------------------------------------------------------------
+- name: Install Python versions via uv
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", "python", "install", "{{ item }}"]
+  loop: "{{ uv_python_versions }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+
+- name: Check existing uv tool executables
+  ansible.builtin.stat:
+    path: "{{ local_bin }}/{{ item.value }}"
+  loop: "{{ uv_tools | dict2items }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: uv_tool_stats
+
+- name: Install uv tools
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", "tool", "install", "{{ item.item.key }}"]
+  loop: "{{ uv_tool_stats.results }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: true
+  when: (not item.stat.exists) or (item.item.key in uv_tools_update)

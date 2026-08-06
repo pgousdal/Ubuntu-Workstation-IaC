@@ -1,0 +1,28 @@
+# Local artifacts
+
+`files/local-apps/` and `files/godot-addons/` hold official, versioned artifacts
+for applications that have no stable official OS channel on the supported
+release, and for per-project Godot add-ons. The directories are gitignored to
+keep binaries out of the repository (only their READMEs are tracked).
+
+## Conventions
+
+- Official binaries/archives only. No guessed or unofficial download URLs.
+- Name the variable in `group_vars/all.yml` that consumes the file.
+- Keep a consumer toggle off by default so an unset/invalid artifact is never
+  applied silently.
+- Re-run the relevant profile after adding a file.
+
+## Consumers
+
+| Artifact | Variable(s) | Profile |
+| --- | --- | --- |
+| Pinokio `.deb` | `install_pinokio`, `pinokio_deb_filename` | ai |
+| LosslessCut AppImage | `install_losslesscut`, `losslesscut_artifact_path` | content_creator |
+| Dialogic ZIP | `dialogic_install`, `dialogic_archive`, `dialogic_project_path` | gamedev (per-project) |
+
+Any other application placed here is out of scope for automation and is managed
+manually; keep the artifact official and versioned and document it.
+
+See also `docs/content-creator.md` (LosslessCut), `docs/godot-dialogic.md`
+(Dialogic), and `files/local-apps/README.md` (general pinokio/local apps).

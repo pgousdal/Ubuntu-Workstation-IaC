@@ -1,17 +1,30 @@
 ---
-- name: Install GrafX2
+- name: Install pixel-art packages
   ansible.builtin.apt:
-    name: grafx2
+    name: "{{ pixelart_apt_packages }}"
     state: present
+    update_cache: true
   become: true
 
-- name: Install pixel-art Flatpaks
+- name: Check availability of pixel-art Flatpaks
   ansible.builtin.command:
-    argv: [flatpak, install, --system, -y, "{{ flatpak_remote }}", "{{ item }}"]
-  loop:
-    - org.aseprite.Aseprite
-    - com.github.libresprite.LibreSprite
-    - com.orama_interactive.Pixelorama
+    argv: [flatpak, remote-info, --system, "{{ flatpak_remote }}", "{{ item }}"]
+  loop: "{{ pixelart_flatpak_apps }}"
   become: true
   changed_when: false
   failed_when: false
+  register: pixelart_flatpak_checks
+
+- name: Install available pixel-art Flatpaks
+  ansible.builtin.command:
+    argv: [flatpak, install, --system, --noninteractive, "{{ flatpak_remote }}", "{{ item.item }}"]
+  loop: "{{ pixelart_flatpak_checks.results }}"
+  become: true
+  changed_when: false
+  when: item.rc == 0
+
+- name: Warn about unavailable pixel-art Flatpaks
+  ansible.builtin.debug:
+    msg: "Flatpak '{{ item.item }}' was not found on remote '{{ flatpak_remote }}'. Skipped. See docs/profiles.md for fallback options."
+  loop: "{{ pixelart_flatpak_checks.results }}"
+  when: item.rc != 0

@@ -1,38 +1,107 @@
 ---
-- name: Install Node AI CLIs
+# AI role: Node.js CLIs installed as the workstation user through mise's Node,
+# never with `sudo npm install -g`. Claude Code, Pinokio, and Dialogic stay
+# optional and opt-in.
+
+- name: Check existing Node CLI binaries
+  ansible.builtin.stat:
+    path: "{{ node_bin }}/{{ item.value.bin }}"
+  loop: "{{ node_cli_packages | dict2items }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: node_cli_stats
+
+- name: Install Node AI and CLI tooling
   ansible.builtin.command:
-    argv: ["{{ node_bin }}/npm", install, --global, "{{ item }}@latest"]
-  loop: "{{ node_cli_packages }}"
+    argv: ["{{ node_bin }}/npm", "install", "--global", "{{ item.item.key }}@{{ item.item.value.version }}"]
+  loop: "{{ node_cli_stats.results }}"
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
     PATH: "{{ node_bin }}:/usr/bin:/bin"
   changed_when: true
+  when: (not item.stat.exists) or (item.item.key in node_cli_force_update)
 
-- name: Check Claude Code
-  ansible.builtin.command: bash -lc 'command -v claude'
+- name: Check for existing Claude Code
+  ansible.builtin.stat:
+    path: "{{ node_bin }}/{{ claude_code_bin }}"
   become: true
   become_user: "{{ workstation_user }}"
-  register: claude_check
-  changed_when: false
-  failed_when: false
+  register: claude_code_stat
 
-- name: Install Claude Code
-  ansible.builtin.shell: curl -fsSL https://claude.ai/install.sh | bash
-  args:
-    executable: /bin/bash
+- name: Install Claude Code (optional)
+  ansible.builtin.command:
+    argv: ["{{ node_bin }}/npm", "install", "--global", "{{ claude_code_package }}@{{ claude_code_version }}"]
   become: true
   become_user: "{{ workstation_user }}"
   environment:
     HOME: "{{ workstation_home }}"
-  when: install_claude_code and claude_check.rc != 0
+    PATH: "{{ node_bin }}:/usr/bin:/bin"
+  changed_when: true
+  when:
+    - install_claude_code
+    - (not claude_code_stat.stat.exists) or claude_code_force_update
 
-- name: Report Pinokio status
+# ---------------------------------------------------------------------------
+# Pinokio (optional, opt-in local DEB only; never scraped from the internet)
+# ---------------------------------------------------------------------------
+- name: Check for an existing Pinokio binary
   ansible.builtin.stat:
     path: /usr/bin/pinokio
   register: pinokio_status
 
-- name: Explain Pinokio handling
+- name: Locate optional Pinokio DEB
+  ansible.builtin.stat:
+    path: "files/local-apps/{{ pinokio_deb_filename }}"
+  when:
+    - install_pinokio
+    - pinokio_deb_filename | length > 0
+  register: pinokio_deb
+
+- name: Install Pinokio from the provided official local DEB
+  ansible.builtin.apt:
+    deb: "{{ pinokio_deb.stat.path }}"
+  become: true
+  when:
+    - install_pinokio
+    - pinokio_deb_filename | length > 0
+    - pinokio_deb.stat.exists
+
+- name: Report Pinokio handling
   ansible.builtin.debug:
-    msg: "Pinokio is {{ 'installed' if pinokio_status.stat.exists else 'not installed; provide an official local DEB' }}."
+    msg: "Pinokio status: {{ (pinokio_status.stat.exists) | ternary('already installed on the system', 'not installed. Set pinokio_deb_filename to an official local DEB under files/local-apps/ to install it.')}}"
+  when: install_pinokio
+
+# ---------------------------------------------------------------------------
+# Dialogic (per Godot project; opt-in)
+# ---------------------------------------------------------------------------
+- name: Locate Dialogic archive
+  ansible.builtin.stat:
+    path: "files/godot-addons/{{ dialogic_archive }}"
+  when:
+    - dialogic_install
+    - dialogic_archive | length > 0
+    - dialogic_project_path | length > 0
+  register: dialogic_archive_stat
+
+- name: Install Dialogic add-on into the selected Godot project
+  ansible.builtin.unarchive:
+    src: "{{ dialogic_archive_stat.stat.path }}"
+    dest: "{{ dialogic_project_path }}/addons"
+    remote_src: false
+  become: true
+  become_user: "{{ workstation_user }}"
+  when:
+    - dialogic_install
+    - dialogic_archive | length > 0
+    - dialogic_project_path | length > 0
+    - dialogic_archive_stat.stat.exists
+
+- name: Warn when Dialogic was requested without a usable archive
+  ansible.builtin.debug:
+    msg: "Dialogic requested but archive/project path is unset or the archive was not found under files/godot-addons/."
+  when:
+    - dialogic_install
+    - (dialogic_archive | length == 0) or (dialogic_project_path | length == 0)
+      or (dialogic_archive_stat is defined and not dialogic_archive_stat.stat.exists)

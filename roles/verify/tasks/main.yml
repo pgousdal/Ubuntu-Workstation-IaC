@@ -1,44 +1,69 @@
 ---
-- name: Verify representative commands
+- name: Build verification PATH
+  ansible.builtin.set_fact:
+    verify_path: "{{ workstation_home }}/.local/bin:{{ workstation_home }}/.local/share/mise/shims:{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin:/usr/bin:/bin"
+
+- name: Run required verification commands
   ansible.builtin.shell: |
-    export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
-    {{ item }} 2>&1 | head -n 1
+    {{ item }}
   args:
     executable: /bin/bash
-  loop:
-    - git --version
-    - git lfs version
-    - gh --version
-    - rg --version
-    - uv --version
-    - ruff --version
-    - mypy --version
-    - pytest --version
-    - mise --version
-    - node --version
-    - npm --version
-    - pnpm --version
-    - docker --version
-    - docker compose version
-    - codex --version
-    - claude --version
-    - gemini --version
-    - opencode --version
-    - aider --version
-    - cmake --version
-    - clang --version
-    - avrdude -?
-    - openocd --version
-    - obs --version
-    - HandBrakeCLI --version
-    - ffmpeg -version
-    - blender --version
-    - godot --version
-  register: verify_results
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ verify_path }}"
+  loop: "{{ verify_required }}"
+  register: verify_required_results
   changed_when: false
   failed_when: false
 
-- name: Show verification
+- name: Run optional verification commands
+  ansible.builtin.shell: |
+    {{ item }}
+  args:
+    executable: /bin/bash
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ verify_path }}"
+  loop: "{{ verify_optional }}"
+  register: verify_optional_results
+  changed_when: false
+  failed_when: false
+
+- name: List installed Flatpak applications
+  ansible.builtin.command: flatpak list --system --app --columns=application
+  become: true
+  changed_when: false
+  failed_when: false
+  register: flatpak_list
+
+- name: Report required verification results
   ansible.builtin.debug:
-    msg: "{{ item.item }} => {{ 'OK' if item.rc == 0 else 'MISSING' }}"
-  loop: "{{ verify_results.results }}"
+    msg: "[required] {{ item.item }} => {{ 'OK' if item.rc == 0 else 'MISSING' }}"
+  loop: "{{ verify_required_results.results }}"
+
+- name: Report optional verification results
+  ansible.builtin.debug:
+    msg: "[optional] {{ item.item }} => {{ 'OK' if item.rc == 0 else 'missing (optional, not fatal)' }}"
+  loop: "{{ verify_optional_results.results }}"
+
+- name: Report Flatpak application status
+  ansible.builtin.debug:
+    msg: "[flatpak] {{ item }} => {{ 'OK' if item in flatpak_list.stdout_lines else 'missing (optional, not fatal)' }}"
+  loop: "{{ verify_flatpak_apps }}"
+
+- name: Collect missing required components
+  ansible.builtin.set_fact:
+    verify_missing_required: "{{ verify_required_results.results | selectattr('rc', 'ne', 0) | map(attribute='item') | list }}"
+
+- name: Fail when required components are missing
+  ansible.builtin.fail:
+    msg: "Required components missing or broken: {{ verify_missing_required | join(', ') }}. Re-run provisioning for the affected profile(s)."
+  when: verify_missing_required | length > 0
+
+- name: Verification summary
+  ansible.builtin.debug:
+    msg: "Verification passed: all {{ verify_required | length }} required checks OK. Optional tools reported above are not fatal."

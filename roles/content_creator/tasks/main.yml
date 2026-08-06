@@ -1,0 +1,38 @@
+---
+# content_creator: video/OBS foundation plus streaming assistant tooling.
+# Depends on the `video` and `developer` roles via the profile dependency model.
+
+- name: Install content-creator packages
+  ansible.builtin.apt:
+    name: "{{ content_creator_packages }}"
+    state: present
+    update_cache: true
+  become: true
+
+- name: Optional LosslessCut local artifact (opt-in)
+  ansible.builtin.copy:
+    src: "{{ losslesscut_artifact_path }}"
+    dest: "/usr/local/bin/losslesscut"
+    mode: "0755"
+  become: true
+  when:
+    - install_losslesscut
+    - losslesscut_artifact_path | length > 0
+
+- name: Note LosslessCut availability
+  ansible.builtin.debug:
+    msg: "LosslessCut is not packaged in Ubuntu. To use it, place an official AppImage and set install_losslesscut/losslesscut_artifact_path (see docs)."
+  when: not install_losslesscut
+
+# ---------------------------------------------------------------------------
+# OBS compatibility notes. OBS WebSocket, Browser Source and Virtual Camera are
+# bundled since OBS 28. Third-party plugins (Source Record, Move Transition,
+# Advanced Scene Switcher, Aitum Vertical) ship only through vendor channels and
+# are never auto-installed from unofficial sources. They are tracked here as
+# documented, versioned opt-in contracts.
+# ---------------------------------------------------------------------------
+- name: Report OBS plugin handling
+  ansible.builtin.debug:
+    msg: "OBS plugin '{{ item.name }}' - {{ 'bundled in OBS Studio 28+' if item.available_on_flathub else 'manual official release only' }}: {{ item.note | default(item.contract | default('')) }}. Automated install is disabled (obs_plugins_enabled={{ obs_plugins_enabled }})."
+  loop: "{{ obs_plugins }}"
+  when: obs_plugins_enabled

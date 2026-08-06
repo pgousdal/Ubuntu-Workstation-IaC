@@ -1,6 +1,11 @@
+name: devstation-documentation
+
 services:
   mkdocs:
-    image: squidfunk/mkdocs-material
+    image: squidfunk/mkdocs-material:${MKDOCS_TAG:-9.7.7}
+    restart: unless-stopped
     command: serve -a 0.0.0.0:8000
-    ports: ["127.0.0.1:8000:8000"]
-    volumes: ["../../:/docs"]
+    ports:
+      - "127.0.0.1:${MKDOCS_PORT:-8000}:8000"
+    volumes:
+      - ../../:/docs

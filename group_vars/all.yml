@@ -1,7 +1,46 @@
 ---
+# Identity --------------------------------------------------------------------
 workstation_user: "{{ lookup('env', 'SUDO_USER') | default(lookup('env', 'USER'), true) }}"
 workstation_home: "{{ '/home/' + workstation_user }}"
 
+# Supported platforms ---------------------------------------------------------
+# amd64 (x86_64) is the primary target. arm64 installers are provided where the
+# vendor ships them, but the role set is only validated on amd64.
+supported_distributions: [Ubuntu]
+# Distribution major versions that are considered officially supported. Anything
+# else will produce a warning rather than a hard error so earlier releases do not
+# break unexpectedly.
+supported_releases: ["24.04"]
+
+# ---------------------------------------------------------------------------
+# Profile dependency model.
+# Each profile is an ordered list of roles. The last role is the profile's own
+# logic; the preceding roles are its prerequisites. Profiles are implemented
+# explicitly so a freshly installed machine can run `make profile PROFILE=<x>`
+# without a prior full installation.
+# ---------------------------------------------------------------------------
+profile_roles:
+  base: [base]
+  developer: [base, toolchains, developer]
+  ai: [base, toolchains, ai]
+  gamedev: [base, gamedev]
+  graphics: [base, graphics]
+  pixelart: [base, pixelart]
+  audio: [base, audio]
+  video: [base, video]
+  content_creator: [base, video, content_creator]
+  retro: [base, retro]
+  embedded: [base, toolchains, embedded]
+  documentation: [base, documentation]
+  networking: [base, networking]
+  docker: [base, docker]
+
+# Canonical list of selectable profiles (used by tests and documentation).
+selectable_profiles: "{{ profile_roles.keys() | list }}"
+
+# ---------------------------------------------------------------------------
+# base
+# ---------------------------------------------------------------------------
 base_packages:
   - git
   - git-lfs
@@ -32,6 +71,14 @@ base_packages:
   - zoxide
   - hyperfine
 
+# flatpak remote used for optional desktop applications.
+flatpak_remote: flathub
+# Install flathub remote and Flatpak desktop applications.
+flatpak_optional_install: true
+
+# ---------------------------------------------------------------------------
+# developer
+# ---------------------------------------------------------------------------
 developer_packages:
   - clang
   - clangd
@@ -52,28 +99,140 @@ developer_packages:
   - libimage-exiftool-perl
   - pngquant
   - ffmpeg
+  - thonny
+  - spyder
 
-documentation_packages:
-  - pandoc
-  - graphviz
-  - plantuml
-  - doxygen
+# ---------------------------------------------------------------------------
+# toolchains (uv, mise, Node.js, Corepack)
+# ---------------------------------------------------------------------------
+# Pinned external installer versions. Bump intentionally; documented update
+# policy lives in docs and the CHANGELOG. Installs are skipped when the expected
+# command is already available and matches the pinned version.
+uv_version: "0.12.2"
+uv_checksum: ""            # optional "sha256 hex"; empty disables verification
+uv_install_url: "https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-{{ uv_arch }}-unknown-linux-gnu.tar.gz"
 
-video_packages:
-  - obs-studio
-  - handbrake
-  - handbrake-cli
-  - mkvtoolnix
-  - mkvtoolnix-gui
-  - mediainfo
+mise_version: "2026.8.2"
+mise_checksum: ""          # optional; empty disables verification
+mise_install_url: "https://github.com/jdx/mise/releases/download/v{{ mise_version }}/mise-v{{ mise_version }}-linux-{{ mise_arch }}.tar.gz"
 
-networking_packages:
-  - wireshark
-  - nmap
-  - tcpdump
-  - mtr
-  - iperf3
+# Node.js version installed through mise. Pin a full LTS version for
+# reproducibility.
+mise_node_version: "22.23.2"
+# Set true to force mise to (re)install the configured Node version on the next
+# run even if it already resolves.
+mise_node_update: false
 
+# local (stdout outside system locations) path where mise/uv and uv tool
+# binaries are placed.
+local_bin: "{{ workstation_home }}/.local/bin"
+
+uv_python_versions: ["3.12", "3.13"]
+# Set true to force re-download/reinstall of the pinned uv or mise binary on the
+# next run even when the expected command already matches.
+uv_update: false
+mise_update: false
+
+# Python CLI tools installed via `uv tool install`. Map install package name to
+# the on-disk executable that `uv tool install` creates. Execution skips when the
+# binary already exists (idempotent). Add a package name to uv_tools_update to
+# force an upgrade on the next run.
+uv_tools_update: []
+uv_tools:
+  ruff: ruff
+  mypy: mypy
+  pytest: pytest
+  pre-commit: pre-commit
+  basedpyright: basedpyright
+  ipython: ipython
+  aider-chat: aider
+  mkdocs: mkdocs
+  mkdocs-material: mkdocs
+  sphinx: sphinx-build
+  platformio: pio
+  esptool: esptool
+
+# ---------------------------------------------------------------------------
+# ai (Node.js based CLIs, installed through mise-managed Node as the workstation
+# user; never via root-level `npm install -g`).
+# ---------------------------------------------------------------------------
+# Map npm package name -> { bin, version }. Installation is skipped when the
+# binary already exists. Add a package name to node_cli_force_update to force a
+# reinstall at the configured version.
+node_cli_force_update: []
+node_cli_packages:
+  "@openai/codex": {bin: codex, version: "0.146.1"}
+  "@google/gemini-cli": {bin: gemini, version: "0.54.0"}
+  "opencode-ai": {bin: opencode, version: "1.18.14"}
+  "@mermaid-js/mermaid-cli": {bin: mmdc, version: "11.16.0"}
+  "inkjs": {bin: inkjs, version: "2.4.0"}
+
+# Claude Code is a separate, optional installer (its package is also npm). It
+# stays behind an explicit toggle.
+install_claude_code: true
+claude_code_package: "@anthropic-ai/claude-code"
+claude_code_version: "2.1.223"
+claude_code_bin: claude
+claude_code_force_update: false
+
+# Pinokio is handled as an explicit, optional, versioned local artifact because
+# there is no stable official APT/Flatpak channel in Ubuntu. Provide the DEB in
+# files/local-apps/ when install_pinokio is true. Nothing happens unless a file
+# is supplied.
+install_pinokio: true
+pinokio_deb_filename: ""
+
+# ---------------------------------------------------------------------------
+# docker
+# ---------------------------------------------------------------------------
+docker_add_user_to_group: true
+
+# ---------------------------------------------------------------------------
+# gamedev / flatpak profiles
+# ---------------------------------------------------------------------------
+# License/opt-in or .NET caveat: GodotSharp is an unofficial Flathub build; see
+# docs. All Flatpaks are only installed when available on the selected remote
+# (never silently failed).
+gamedev_apt_packages: [tiled, blender]
+gamedev_flatpak_apps:
+  - org.godotengine.Godot
+  - org.godotengine.GodotSharp
+  - org.renpy.RenPy
+  - io.ldtk.LDtktk
+
+pixelart_apt_packages: [grafx2]
+pixelart_flatpak_apps:
+  - org.aseprite.Aseprite
+  - com.github.libresprite.LibreSprite
+  - com.orama_interactive.Pixelorama
+
+# Dialogic is project scoped. Enable per-Godot-project installation by setting
+# dialogic_install true, dialogic_archive (a ZIP filename under
+# files/godot-addons/), and dialogic_project_path (absolute path to a Godot
+# project).
+dialogic_install: false
+dialogic_archive: ""
+dialogic_project_path: ""
+
+# ---------------------------------------------------------------------------
+# graphics / audio / retro / documentation / networking
+# ---------------------------------------------------------------------------
+graphics_packages:
+  - gimp
+  - krita
+  - inkscape
+  - blender
+  - imagemagick
+  - libimage-exiftool-perl
+
+audio_packages:
+  - audacity
+  - ardour
+  - lmms
+
+# ---------------------------------------------------------------------------
+# embedded
+# ---------------------------------------------------------------------------
 embedded_packages:
   - avrdude
   - gcc-avr
@@ -93,58 +252,66 @@ retro_packages:
   - scummvm
   - mame
 
-apt_desktop_packages:
-  - thonny
-  - spyder
-  - gimp
-  - krita
-  - inkscape
-  - grafx2
-  - tiled
-  - audacity
-  - blender
-  - ardour
-  - lmms
+documentation_packages:
+  - pandoc
+  - graphviz
+  - plantuml
+  - doxygen
 
-uv_python_versions: ["3.12", "3.13"]
-uv_tools:
-  - ruff
-  - mypy
-  - pytest
-  - pre-commit
-  - basedpyright
-  - ipython
-  - aider-chat
-  - mkdocs
-  - mkdocs-material
-  - sphinx
-  - platformio
-  - esptool
+networking_packages:
+  - wireshark
+  - nmap
+  - tcpdump
+  - mtr
+  - iperf3
 
-mise_node_version: lts
-node_cli_packages:
-  - "@openai/codex"
-  - "@google/gemini-cli"
-  - "opencode-ai"
-  - "@mermaid-js/mermaid-cli"
-  - "inkjs"
+# ---------------------------------------------------------------------------
+# video / content_creator
+# ---------------------------------------------------------------------------
+video_packages:
+  - obs-studio
+  - handbrake
+  - handbrake-cli
+  - mkvtoolnix
+  - mkvtoolnix-gui
+  - mediainfo
+  - ffmpeg
 
-docker_add_user_to_group: true
-flatpak_remote: flathub
+content_creator_packages:
+  - kdenlive
+  - yt-dlp
+  - ffmpeg
+  - imagemagick
+  - libimage-exiftool-perl
 
-flatpak_apps:
-  - org.aseprite.Aseprite
-  - com.github.libresprite.LibreSprite
-  - com.orama_interactive.Pixelorama
-  - org.godotengine.Godot
-  - org.renpy.RenPy
-  - io.ldtk.LDtk
-  - org.godotengine.GodotSharp
+# Optional OBS plugins. These are NOT installed from unofficial sources. When a
+# plugin provides an official, versioned artifact you may place it in
+# install_from_local and document the installation contract. Everything here is
+# disabled by default and only informational/verification-related.
+obs_plugins_enabled: false
+obs_plugins:
+  - name: Source Record
+    available_on_flathub: false
+    contract: "Manual official release only; see docs/content-creator.md"
+  - name: Move Transition
+    available_on_flathub: false
+    contract: "Manual official release only; see docs/content-creator.md"
+  - name: Advanced Scene Switcher
+    available_on_flathub: false
+    contract: "Manual official release only; see docs/content-creator.md"
+  - name: Aitum Vertical
+    available_on_flathub: false
+    contract: "Manual official release only; see docs/content-creator.md"
+  - name: OBS Virtual Camera
+    available_on_flathub: true
+    note: "Bundled by OBS Studio since 28; no plugin install needed"
+  - name: Browser Source
+    available_on_flathub: true
+    note: "Bundled by OBS Studio since 28; no plugin install needed"
+  - name: OBS Websocket
+    available_on_flathub: true
+    note: "Bundled by OBS Studio since 28; no plugin install needed"
 
-install_claude_code: true
-install_pinokio: true
-pinokio_deb_filename: ""
-
-dialogic_install: false
-dialogic_archive: ""
-dialogic_project_path: ""
+# LosslessCut is not packaged for Ubuntu; opt-in local artifact only.
+install_losslesscut: false
+losslesscut_artifact_path: ""

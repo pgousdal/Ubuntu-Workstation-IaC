@@ -2,18 +2,14 @@
 - name: Provision complete Ubuntu DevStation
   hosts: all
   gather_facts: true
-  roles:
-    - base
-    - toolchains
-    - docker
-    - developer
-    - ai
-    - gamedev
-    - graphics
-    - pixelart
-    - audio
-    - video
-    - retro
-    - embedded
-    - documentation
-    - networking
+  tasks:
+    - name: Resolve the union of all profile roles
+      ansible.builtin.set_fact:
+        workstation_roles: "{{ profile_roles.values() | flatten | unique | list }}"
+
+    - name: Apply all roles
+      ansible.builtin.include_role:
+        name: "{{ item }}"
+      loop: "{{ workstation_roles }}"
+      loop_control:
+        label: "role={{ item }}"

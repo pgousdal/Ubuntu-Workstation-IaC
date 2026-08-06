@@ -1,8 +1,26 @@
+name: devstation-ai
+
 services:
   open-webui:
-    image: ghcr.io/open-webui/open-webui:main
-    ports: ["127.0.0.1:3000:8080"]
+    image: ghcr.io/open-webui/open-webui:${OPEN_WEBUI_TAG:-v0.10.2}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${OPEN_WEBUI_PORT:-3000}:8080"
     environment:
+      # Point at a local Ollama on the host, or an external endpoint.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Leave unset to let Open WebUI generate and persist a key.
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:-}
     extra_hosts:
       - host.docker.internal:host-gateway
+    volumes:
+      - open_webui_data:/app/backend/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8080/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  open_webui_data:

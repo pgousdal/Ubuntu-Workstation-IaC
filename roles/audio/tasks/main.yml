@@ -1,8 +1,9 @@
 ---
 - name: Install native audio tools
   ansible.builtin.apt:
-    name: [audacity, ardour, lmms]
+    name: "{{ audio_packages }}"
     state: present
+    update_cache: true
   become: true
 
 - name: Report optional tracker tools

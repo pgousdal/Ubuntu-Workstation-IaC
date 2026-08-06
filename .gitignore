@@ -7,7 +7,14 @@
 *.log
 .pytest_cache/
 __pycache__/
+.venv/
+.ansible/
+*.retry
+uv.lock
 files/local-apps/*
 !files/local-apps/README.md
 files/godot-addons/*
 !files/godot-addons/README.md
+
+prompt.txt
+codex.txt

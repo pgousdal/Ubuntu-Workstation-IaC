@@ -1,15 +1,41 @@
 ---
-- name: Assert Ubuntu
+- name: Assert supported distribution
   ansible.builtin.assert:
     that:
-      - ansible_facts.distribution == "Ubuntu"
+      - ansible_facts.distribution in supported_distributions
+    fail_msg: "This playbook only supports Ubuntu. Detected: {{ ansible_facts.distribution }}"
 
-- name: Install base packages
+- name: Report unsupported release warning
+  ansible.builtin.debug:
+    msg: "Ubuntu {{ ansible_facts.distribution_version }} is not in the supported release list ({{ supported_releases | join(', ') }}). Provisioning continues, but it is not validated upstream."
+  when: ansible_facts.distribution_major_version not in supported_releases
+
+- name: Update APT cache
   ansible.builtin.apt:
-    name: "{{ base_packages }}"
-    state: present
     update_cache: true
+    cache_valid_time: 3600
   become: true
+
+- name: Check availability of base packages in the archive
+  ansible.builtin.command:
+    argv: [apt-cache, show, "{{ item }}"]
+  loop: "{{ base_packages }}"
+  become: true
+  changed_when: false
+  failed_when: false
+  register: base_apt_checks
+
+- name: Install available base packages
+  ansible.builtin.apt:
+    name: "{{ base_apt_checks.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+    state: present
+  become: true
+
+- name: Warn about unavailable base packages
+  ansible.builtin.debug:
+    msg: "Package '{{ item.item }}' is not available in the Ubuntu archive for release '{{ ansible_facts.distribution_release }}'. Skipping. See docs/profiles.md for fallback options."
+  loop: "{{ base_apt_checks.results | selectattr('rc', 'ne', 0) | list }}"
+  when: base_apt_checks.results | selectattr('rc', 'ne', 0) | list | length > 0
 
 - name: Create fd link
   ansible.builtin.file:
@@ -18,14 +44,17 @@
     state: link
   become: true
 
-- name: Configure Git LFS
+- name: Configure Git LFS for the workstation user
   ansible.builtin.command: git lfs install --skip-repo
   become: true
   become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
   changed_when: false
 
-- name: Add Flathub
+- name: Add Flathub remote
   ansible.builtin.command:
     argv: [flatpak, remote-add, --if-not-exists, "{{ flatpak_remote }}", https://flathub.org/repo/flathub.flatpakrepo]
   become: true
   changed_when: false
+  when: flatpak_install_optional

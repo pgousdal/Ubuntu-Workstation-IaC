@@ -3,14 +3,15 @@
   hosts: all
   gather_facts: true
   tasks:
-    - name: Validate profile
+    - name: Validate selected profile
       ansible.builtin.assert:
         that:
-          - selected_profile in [
-              'base', 'developer', 'ai', 'gamedev', 'graphics', 'pixelart',
-              'audio', 'video', 'retro', 'embedded', 'documentation',
-              'networking', 'docker'
-            ]
-    - name: Apply profile role
+          - selected_profile in profile_roles
+        fail_msg: "Unknown profile '{{ selected_profile }}'. Valid profiles: {{ profile_roles.keys() | join(', ') }}"
+
+    - name: Apply profile prerequisites and the profile role itself
       ansible.builtin.include_role:
-        name: "{{ selected_profile }}"
+        name: "{{ item }}"
+      loop: "{{ profile_roles[selected_profile] }}"
+      loop_control:
+        label: "role={{ item }}"

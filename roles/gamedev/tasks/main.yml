@@ -1,18 +1,30 @@
 ---
-- name: Install Tiled and Blender base
+- name: Install game development packages
   ansible.builtin.apt:
-    name: [tiled, blender]
+    name: "{{ gamedev_apt_packages }}"
     state: present
+    update_cache: true
   become: true
 
-- name: Install game development Flatpaks
+- name: Check availability of game development Flatpaks
   ansible.builtin.command:
-    argv: [flatpak, install, --system, -y, "{{ flatpak_remote }}", "{{ item }}"]
-  loop:
-    - org.godotengine.Godot
-    - org.godotengine.GodotSharp
-    - org.renpy.RenPy
-    - io.ldtk.LDtk
+    argv: [flatpak, remote-info, --system, "{{ flatpak_remote }}", "{{ item }}"]
+  loop: "{{ gamedev_flatpak_apps }}"
   become: true
   changed_when: false
   failed_when: false
+  register: gamedev_flatpak_checks
+
+- name: Install available game development Flatpaks
+  ansible.builtin.command:
+    argv: [flatpak, install, --system, --noninteractive, "{{ flatpak_remote }}", "{{ item.item }}"]
+  loop: "{{ gamedev_flatpak_checks.results }}"
+  become: true
+  changed_when: false
+  when: item.rc == 0
+
+- name: Warn about unavailable game development Flatpaks
+  ansible.builtin.debug:
+    msg: "Flatpak '{{ item.item }}' was not found on remote '{{ flatpak_remote }}'. Skipped. See docs/profiles.md for fallback options."
+  loop: "{{ gamedev_flatpak_checks.results }}"
+  when: item.rc != 0
