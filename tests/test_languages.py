@@ -129,4 +129,5 @@ def test_global_forbidden_language_install_patterns():
     text = "\n".join(p.read_text(encoding="utf-8") for p in (ROOT / "roles").rglob("*.yml"))
     assert "curl | sh" not in text and "curl | bash" not in text
     assert "@latest" not in text
-    assert "sdkman" not in text.lower()
+    lowered = text.lower().replace("sdkmanager", "")
+    assert "sdkman" not in lowered

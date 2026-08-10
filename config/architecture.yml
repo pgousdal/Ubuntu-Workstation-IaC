@@ -18,7 +18,7 @@ profiles:
   embedded: {status: implemented, profiles: [base], modules: [toolchains], roles: [embedded]}
   documentation: {status: implemented, profiles: [base], modules: [], roles: [documentation]}
   networking: {status: implemented, profiles: [base], modules: [], roles: [networking]}
-  docker: {status: implemented, profiles: [base], modules: [], roles: [docker]}
+  docker: {status: implemented, profiles: [base], modules: [docker-runtime], roles: []}
   office: {status: implemented, profiles: [base], modules: [], roles: [office]}
 
 # Modules are reusable capabilities. M1.1 exposes existing M0 capabilities as
@@ -60,6 +60,31 @@ modules:
     modules: [core]
     roles: [dotnet]
     description: .NET SDK from the Canonical-supported Ubuntu archive channel
+  docker-runtime:
+    status: implemented
+    modules: [core]
+    roles: [docker]
+    description: Reusable Docker Engine, CLI, Buildx, and Compose capability
+  android:
+    status: implemented
+    modules: [java]
+    roles: [android]
+    description: User-owned Android command-line SDK and platform tools
+  kubernetes:
+    status: implemented
+    modules: [core]
+    roles: [kubernetes]
+    description: Kubernetes client-side command-line tools only
+  iac:
+    status: implemented
+    modules: [core]
+    roles: [iac]
+    description: OpenTofu-first infrastructure-as-code command-line tools
+  devcontainers:
+    status: implemented
+    modules: [docker-runtime, mise-runtime]
+    roles: [devcontainers]
+    description: Dev Container CLI on Docker with a mise-managed Node runtime
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

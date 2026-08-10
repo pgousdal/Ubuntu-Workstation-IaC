@@ -125,7 +125,7 @@ for p in base developer ai office; do
     fail "PROFILE=$p failed to resolve"
   fi
 done
-for m in core mise-runtime toolchains rust go java dotnet; do
+for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers; do
   if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
     ok "MODULE=$m resolves"
   else
@@ -198,6 +198,29 @@ print("   OK: language runtime managers, policies, platform declarations, and pi
 PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "language runtime metadata" ; else fail "language runtime metadata"; fi
+
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/../examples/devcontainers" <<'PY'
+import json, pathlib, sys, yaml
+gv = yaml.safe_load(open(sys.argv[1])); arch = yaml.safe_load(open(sys.argv[2]))
+meta = gv["platform_cloud_tools"]
+assert all(arch["modules"][m]["status"] == "implemented" for m in ("android", "kubernetes", "iac", "devcontainers"))
+assert arch["modules"]["android"]["modules"] == ["java"]
+assert "docker-runtime" in arch["modules"]["devcontainers"]["modules"]
+assert gv["android_accept_licenses"] is False and gv["android_install_emulator"] is False and gv["android_create_avd"] is False
+assert gv["android_sdk_root"].startswith("{{ workstation_home }}/")
+assert meta["android"]["commandline_tools_url"].startswith("https://dl.google.com/android/repository/")
+assert gv["kubernetes_install_kind"] is False and gv["kubernetes_install_minikube"] is False
+assert gv["install_opentofu"] is True and gv["install_terraform"] is False
+assert meta["devcontainers"]["version"] != "latest" and meta["devcontainers"]["package"] == "@devcontainers/cli"
+text = "\n".join(pathlib.Path(sys.argv[2]).parent.parent.joinpath("roles", r, "tasks/main.yml").read_text() for r in ("android", "kubernetes", "iac", "devcontainers"))
+for forbidden in ("yes |", "avdmanager create", "kind create", "minikube start", "terraform apply", "tofu apply", "devcontainer build"):
+    assert forbidden not in text
+for name in ("python", "node", "rust", "generic-ubuntu"):
+    json.load(open(pathlib.Path(sys.argv[3]) / name / ".devcontainer/devcontainer.json"))
+print("   OK: M1.3 metadata, license defaults, dependency safety, and examples")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "M1.3 platform/cloud policy" ; else fail "M1.3 platform/cloud policy"; fi
 
 python3 - "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/../roles" "$SCRIPT_DIR/../scripts/tool_inventory.yml" <<'PY'
 import pathlib, sys, yaml

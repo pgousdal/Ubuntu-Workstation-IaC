@@ -65,3 +65,6 @@
   Ubuntu channel, and SDKMAN remains forbidden.
 - `mise-runtime` is the sole owner of mise installation and activation;
   `toolchains` depends on it and retains the legacy uv/Python/Node payload.
+- M1.3 roles remain client/tooling only: no Android license acceptance by
+  default, kubeconfig mutation, cluster creation, IaC execution, credential
+  configuration, or automatic Dev Container builds.

@@ -1,5 +1,9 @@
 # Release checklist
 
+- Confirm all M1.3 plans and tool owners match the canonical registry.
+- Confirm license-sensitive and mutation-capable options remain off by default.
+- Treat absent artifact hashes as strict-release blockers; never invent them.
+
 Use this checklist before tagging a release. Each item is automated where
 possible (`make check`, `make preflight`, and `make release-readiness` cover the
 static gates).

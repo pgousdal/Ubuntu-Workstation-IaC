@@ -358,6 +358,43 @@ PY
 run_tool_checks < "$TMP_TOOLS"
 run_flatpak_checks < "$TMP_FLATPAKS"
 
+# Module-specific, secret-free readiness facts. These do not contact devices,
+# clusters, cloud APIs, or Docker and never inspect Terraform state.
+if module_in_scope android; then
+  IFS='|' read -r sdk_root api build accept emulator studio <<<"$(python3 - "$GROUP_VARS" "$HOME" <<'PY'
+import sys, yaml
+v=yaml.safe_load(open(sys.argv[1])); root=v['android_sdk_root'].replace('{{ workstation_home }}', sys.argv[2])
+print('|'.join(map(str, (root, v['android_platform_api'], v['android_build_tools_version'], v['android_accept_licenses'], v['android_install_emulator'], v['android_install_studio']))))
+PY
+)"
+  rows_status+=("android-sdk-root|configured" "android-platform|configured" "android-build-tools|configured")
+  rows_msg+=("android-sdk-root|$sdk_root" "android-platform|API $api" "android-build-tools|$build")
+  if [[ "$accept" == "False" ]]; then
+    rows_status+=("android-licenses|license_acceptance_pending")
+    rows_msg+=("android-licenses|explicit android_accept_licenses opt-in required")
+  else
+    rows_status+=("android-licenses|accepted_by_explicit_opt_in")
+    rows_msg+=("android-licenses|license acceptance was explicitly enabled")
+  fi
+  rows_status+=("android-emulator|$([[ "$emulator" == True ]] && echo enabled || echo disabled)")
+  rows_msg+=("android-emulator|no emulator is launched by doctor")
+  rows_status+=("android-studio|$([[ "$studio" == True ]] && echo enabled || echo disabled)")
+  rows_msg+=("android-studio|optional GUI is not launched by doctor")
+fi
+if module_in_scope kubernetes; then
+  if [[ -f "$HOME/.kube/config" ]]; then
+    context_count="unknown"
+    if command -v kubectl >/dev/null 2>&1; then
+      context_count="$(kubectl config get-contexts -o name 2>/dev/null | wc -l)"
+    fi
+    rows_status+=("kubeconfig|present")
+    rows_msg+=("kubeconfig|context_count=$context_count; authentication unknown; contents not inspected")
+  else
+    rows_status+=("kubeconfig|absent")
+    rows_msg+=("kubeconfig|no cluster access attempted")
+  fi
+fi
+
 if $JSON_MODE; then
   checks_json="["
   for i in "${!rows_status[@]}"; do

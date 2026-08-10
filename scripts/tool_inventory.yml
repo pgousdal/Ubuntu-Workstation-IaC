@@ -68,8 +68,28 @@ tools:
   - {name: dotnet, category: required, command: "dotnet --version", expected_version: "10.0", version_match: "^\\K[0-9]+\\.[0-9]+", modules: [dotnet]}
   - {name: dotnet-info, category: required, command: "dotnet --info", modules: [dotnet]}
   - {name: dotnet-sdks, category: required, command: "dotnet --list-sdks", modules: [dotnet]}
-  - {name: docker, category: required, command: "docker --version", profiles: [docker]}
-  - {name: docker-compose, category: required, command: "docker compose version", profiles: [docker]}
+  - {name: docker, category: required, command: "docker --version", profiles: [docker], modules: [docker-runtime]}
+  - {name: docker-compose, category: required, command: "docker compose version", profiles: [docker], modules: [docker-runtime]}
+  - {name: adb, category: required, command: "adb version", modules: [android]}
+  - {name: fastboot, category: required, command: "fastboot --version", modules: [android]}
+  - {name: sdkmanager, category: required, command: "sdkmanager --version", known_paths: ["$HOME/.local/share/android-sdk/cmdline-tools/15859902/bin/sdkmanager"], modules: [android]}
+  - {name: avdmanager, category: required, command: "avdmanager --version", known_paths: ["$HOME/.local/share/android-sdk/cmdline-tools/15859902/bin/avdmanager"], modules: [android]}
+  - {name: kubectl, category: required, command: "kubectl version --client", expected_version: "1.36.0", version_match: "v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/kubectl"], modules: [kubernetes]}
+  - {name: helm, category: required, command: "helm version", expected_version: "4.2.0", version_match: "v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/helm"], modules: [kubernetes]}
+  - {name: k9s, category: required, command: "k9s version", expected_version: "0.50.18", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/k9s"], modules: [kubernetes]}
+  - {name: kubectx, category: required, command: "kubectx --help", known_paths: ["$HOME/.local/bin/kubectx"], modules: [kubernetes]}
+  - {name: kubens, category: required, command: "kubens --help", known_paths: ["$HOME/.local/bin/kubens"], modules: [kubernetes]}
+  - {name: stern, category: optional, command: "stern --version", expected_version: "1.33.1", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/stern"], modules: [kubernetes]}
+  - {name: kind, category: optional, command: "kind version", known_paths: ["$HOME/.local/bin/kind"], modules: [kubernetes]}
+  - {name: minikube, category: optional, command: "minikube version", known_paths: ["$HOME/.local/bin/minikube"], modules: [kubernetes]}
+  - {name: tofu, category: required, command: "tofu version", expected_version: "1.12.1", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/tofu"], modules: [iac]}
+  - {name: tflint, category: required, command: "tflint --version", expected_version: "0.59.1", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/tflint"], modules: [iac]}
+  - {name: terraform-docs, category: required, command: "terraform-docs --version", expected_version: "0.20.0", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/terraform-docs"], modules: [iac]}
+  - {name: terraform, category: optional, command: "terraform version", known_paths: ["$HOME/.local/bin/terraform"], modules: [iac]}
+  - {name: packer, category: optional, command: "packer version", known_paths: ["$HOME/.local/bin/packer"], modules: [iac]}
+  - {name: terragrunt, category: optional, command: "terragrunt --version", known_paths: ["$HOME/.local/bin/terragrunt"], modules: [iac]}
+  - {name: checkov, category: optional, command: "checkov --version", known_paths: ["$HOME/.local/bin/checkov"], modules: [iac]}
+  - {name: devcontainer, category: required, command: "devcontainer --version", expected_version: "0.88.0", version_match: "^\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/devcontainer"], modules: [devcontainers]}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
   - {name: clang, category: required, command: "clang --version", profiles: [developer]}
   - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}

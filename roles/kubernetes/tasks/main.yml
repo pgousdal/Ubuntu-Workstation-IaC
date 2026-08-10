@@ -1,0 +1,20 @@
+---
+- name: Assert Kubernetes module metadata and safety defaults
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'x86_64' or allow_unsupported_arch
+      - platform_cloud_tools.kubernetes.platforms[ansible_facts.distribution_version] is defined
+    fail_msg: "Kubernetes client artifacts are validated only for supported Ubuntu amd64 targets."
+
+- name: Install enabled Kubernetes client tools
+  ansible.builtin.include_role:
+    name: external_binary
+  vars:
+    eb_owner: kubernetes
+    eb_tool: "{{ item }}"
+  loop: "{{ platform_cloud_tools.kubernetes.tools }}"
+  when:
+    - item.enabled or (item.name == 'kind' and kubernetes_install_kind) or (item.name == 'minikube' and kubernetes_install_minikube)
+    - item.name != 'stern' or kubernetes_install_stern
+    - item.name != 'kind' or kubernetes_install_kind
+    - item.name != 'minikube' or kubernetes_install_minikube

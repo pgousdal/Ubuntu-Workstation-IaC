@@ -71,6 +71,10 @@ cs_tools = [
     ("arduino-cli", gv.get("arduino_cli_checksum", "")),
     ("rustup-init", gv["language_runtimes"]["rust"].get("installer_checksum", "")),
 ]
+cs_tools.append(("android-commandline-tools", gv["platform_cloud_tools"]["android"].get("commandline_tools_checksum", "")))
+for owner in ("kubernetes", "iac"):
+    cs_tools.extend((tool["name"], tool.get("checksum", "")) for tool in
+                    gv["platform_cloud_tools"][owner]["tools"] if tool.get("enabled"))
 strict = cs_required or checksum_policy == "strict-fail"
 cs_missing = [name for name, cs in cs_tools if not cs]
 rust_checksum = gv["language_runtimes"]["rust"].get("installer_checksum", "")
@@ -135,6 +139,13 @@ print(json.dumps({
     "platform": sysinfo,
     "support_matrix": support_matrix,
     "language_modules": {name: {"manager": cfg["manager"], "version": cfg.get("version", cfg.get("toolchain", cfg.get("sdk_line"))), "platforms": cfg["platforms"], "provenance": cfg["provenance"], "smoke_fixture": os.path.isdir(os.path.join(root, "examples/languages", name + "-hello"))} for name, cfg in sorted(gv["language_runtimes"].items())},
+    "platform_cloud_modules": {name: {
+        "platforms": cfg["platforms"], "provenance": cfg["provenance"],
+        "metadata_complete": bool(cfg.get("version_policy") and cfg.get("provenance") and cfg.get("platforms")),
+        "examples_present": (os.path.isdir(os.path.join(root, "examples/devcontainers")) if name == "devcontainers" else True),
+        "license_default_safe": (not gv["android_accept_licenses"] if name == "android" else
+                                 not gv["install_terraform"] if name == "iac" else True),
+    } for name, cfg in sorted(gv["platform_cloud_tools"].items())},
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -234,6 +245,9 @@ print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth
 print("13. language modules            " + ", ".join(
       f"{name}={cfg['manager']}/{cfg['version']} 24.04={cfg['platforms']['24.04']} 26.04={cfg['platforms']['26.04']} smoke={'yes' if cfg['smoke_fixture'] else 'no'}"
       for name, cfg in sorted(f["language_modules"].items())))
+print("14. M1.3 modules                " + ", ".join(
+      f"{name}: metadata={yn(cfg['metadata_complete'])}, examples={yn(cfg['examples_present'])}, license-default={yn(cfg['license_default_safe'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
+      for name, cfg in sorted(f["platform_cloud_modules"].items())))
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

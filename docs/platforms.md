@@ -1,5 +1,10 @@
 # Supported platforms
 
+M1.3 targets Ubuntu 24.04 and 26.04 amd64. Android, Kubernetes, and IaC use
+OS-independent upstream artifacts; this indicates binary portability rather
+than a vendor distro-support promise. Dev Containers also depends on Docker's
+explicit per-release official repository mapping.
+
 | Platform | Architecture | Status |
 | --- | --- | --- |
 | Ubuntu 24.04 LTS | amd64 (`x86_64`) | supported |

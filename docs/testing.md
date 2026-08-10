@@ -1,5 +1,9 @@
 # Testing
 
+M1.3 coverage validates plans, closure, official URLs, safe defaults, inventory
+ownership, and Dev Container JSON fixtures. It never accepts Android licenses,
+launches an emulator, contacts a cluster, executes IaC, or builds a container.
+
 Architecture-only checks are non-destructive:
 
 ```bash

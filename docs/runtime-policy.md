@@ -1,5 +1,9 @@
 # Runtime policy
 
+Dev Container CLI uses npm under a mise-managed Node runtime as the workstation
+user. Android reuses the Java module's Temurin 21 environment. Neither adds a
+runtime manager or modifies Ubuntu's system Python.
+
 `group_vars/all.yml:language_runtimes` is the canonical typed registry for M1.2
 language managers, recommended versions, provenance, tools, and supported
 platforms. It reuses `external_tool_version_mode`:

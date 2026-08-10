@@ -2062,13 +2062,17 @@ is resolved compatibly without changing schema v2. Rust remains safe for
 development warning mode and explicitly incomplete for strict release checksum
 policy until authoritative rustup-init SHA-256 metadata is configured.
 
-### M1.3 — Platform/cloud development
+### M1.3 — Platform/cloud development (implemented)
 
 - Android
 - Kubernetes
 - IaC
 - Dev Containers
 - shell/VSCodium integration
+
+Implemented with user-scoped Android CLI tooling, Kubernetes clients only,
+OpenTofu-first IaC, and a Dev Container CLI backed by the reusable existing
+Docker capability. License acceptance and external mutations remain explicit.
 
 ### M1.4 — Engineering workstation
 

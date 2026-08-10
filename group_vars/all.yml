@@ -333,6 +333,83 @@ docker_add_user_to_group: true
 docker_log_limit: true
 
 # ---------------------------------------------------------------------------
+# M1.3 platform/cloud modules. This registry is the single source for pins,
+# provenance, integrity metadata, platform support, and update policy.
+# ---------------------------------------------------------------------------
+platform_cloud_tools:
+  android:
+    enabled: true
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: google-android-developers
+    platforms: {"24.04": supported, "26.04": supported-os-independent-archive}
+    commandline_tools_version: "15859902"
+    commandline_tools_checksum: "sha256:4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583"
+    commandline_tools_url: "https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip"
+    platform_api: "36"
+    build_tools_version: "36.0.0"
+  kubernetes:
+    enabled: true
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: official-upstream-releases
+    platforms: {"24.04": supported-os-independent-artifacts, "26.04": supported-os-independent-artifacts}
+    tools:
+      - {name: kubectl, command: kubectl, version: "1.36.0", version_args: [version, --client], checksum: "", url: "https://dl.k8s.io/release/v1.36.0/bin/linux/amd64/kubectl", archive: false, required: true, enabled: true}
+      - {name: helm, command: helm, version: "4.2.0", checksum: "sha256:97dbeb971be4ac4b27e3839976d9564c0fb35c6f3b1da89dd1e292d236af4096", url: "https://get.helm.sh/helm-v4.2.0-linux-amd64.tar.gz", archive: true, member: "linux-amd64/helm", required: true, enabled: true}
+      - {name: k9s, command: k9s, version: "0.50.18", checksum: "", url: "https://github.com/derailed/k9s/releases/download/v0.50.18/k9s_Linux_amd64.tar.gz", archive: true, member: k9s, required: true, enabled: true}
+      - {name: kubectx, command: kubectx, version: "0.9.5", version_args: [--help], checksum: "", url: "https://github.com/ahmetb/kubectx/archive/refs/tags/v0.9.5.tar.gz", archive: true, member: kubectx, required: true, enabled: true}
+      - {name: kubens, command: kubens, version: "0.9.5", version_args: [--help], checksum: "", url: "https://github.com/ahmetb/kubectx/archive/refs/tags/v0.9.5.tar.gz", archive: true, member: kubens, required: true, enabled: true}
+      - {name: stern, command: stern, version: "1.33.1", checksum: "", url: "https://github.com/stern/stern/releases/download/v1.33.1/stern_1.33.1_linux_amd64.tar.gz", archive: true, member: stern, required: false, enabled: true}
+      - {name: kind, command: kind, version: "0.29.0", checksum: "", url: "https://kind.sigs.k8s.io/dl/v0.29.0/kind-linux-amd64", archive: false, required: false, enabled: false}
+      - {name: minikube, command: minikube, version: "1.36.0", checksum: "", url: "https://github.com/kubernetes/minikube/releases/download/v1.36.0/minikube-linux-amd64", archive: false, required: false, enabled: false}
+  iac:
+    enabled: true
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: official-upstream-releases
+    platforms: {"24.04": supported-os-independent-artifacts, "26.04": supported-os-independent-artifacts}
+    tools:
+      - {name: opentofu, command: tofu, version: "1.12.1", version_args: [version], checksum: "", url: "https://github.com/opentofu/opentofu/releases/download/v1.12.1/tofu_1.12.1_linux_amd64.zip", archive: true, member: tofu, required: true, enabled: true, license_sensitive: false}
+      - {name: tflint, command: tflint, version: "0.59.1", checksum: "", url: "https://github.com/terraform-linters/tflint/releases/download/v0.59.1/tflint_linux_amd64.zip", archive: true, member: tflint, required: true, enabled: true, license_sensitive: false}
+      - {name: terraform-docs, command: terraform-docs, version: "0.20.0", checksum: "", url: "https://github.com/terraform-docs/terraform-docs/releases/download/v0.20.0/terraform-docs-v0.20.0-linux-amd64.tar.gz", archive: true, member: terraform-docs, required: true, enabled: true, license_sensitive: false}
+      - {name: terraform, command: terraform, version: "1.14.5", version_args: [version], checksum: "", url: "https://releases.hashicorp.com/terraform/1.14.5/terraform_1.14.5_linux_amd64.zip", archive: true, member: terraform, required: false, enabled: false, license_sensitive: true}
+      - {name: packer, command: packer, version: "1.15.0", version_args: [version], checksum: "", url: "https://releases.hashicorp.com/packer/1.15.0/packer_1.15.0_linux_amd64.zip", archive: true, member: packer, required: false, enabled: false, license_sensitive: true}
+      - {name: terragrunt, command: terragrunt, version: "0.93.1", checksum: "", url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.93.1/terragrunt_linux_amd64", archive: false, required: false, enabled: false, license_sensitive: false}
+  devcontainers:
+    enabled: true
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: npmjs-package-manager-integrity
+    platforms: {"24.04": supported, "26.04": supported}
+    package: "@devcontainers/cli"
+    version: "0.88.0"
+    command: devcontainer
+
+android_enabled: true
+android_accept_licenses: false
+android_install_emulator: false
+android_install_studio: false
+android_create_avd: false
+android_sdk_root: "{{ workstation_home }}/.local/share/android-sdk"
+android_platform_api: "{{ platform_cloud_tools.android.platform_api }}"
+android_build_tools_version: "{{ platform_cloud_tools.android.build_tools_version }}"
+android_sdk_components:
+  - platform-tools
+  - "platforms;android-{{ android_platform_api }}"
+  - "build-tools;{{ android_build_tools_version }}"
+android_emulator_system_image: "system-images;android-{{ android_platform_api }};google_apis;x86_64"
+kubernetes_install_stern: true
+kubernetes_install_kind: false
+kubernetes_install_minikube: false
+install_opentofu: true
+install_terraform: false
+install_packer: false
+install_terragrunt: false
+install_checkov: false
+devcontainers_enabled: true
+
+# ---------------------------------------------------------------------------
 # gamedev / flatpak profiles
 # ---------------------------------------------------------------------------
 # Flatpak apps use a typed structure. Every entry carries:

@@ -1,5 +1,9 @@
 # Ubuntu Workstation IaC
 
+M1.3 adds first-class `android`, `kubernetes`, `iac`, and `devcontainers`
+modules. Plan with `make module-plan MODULE=<name>` and apply explicitly with
+`make module MODULE=<name>`; see the focused documents under `docs/`.
+
 [![CI](https://github.com/pgousdal/Ubuntu-Workstation-IaC/actions/workflows/ci.yml/badge.svg)](https://github.com/pgousdal/Ubuntu-Workstation-IaC/actions/workflows/ci.yml)
 
 Reproducible Ubuntu workstation provisioning for software development, AI-assisted

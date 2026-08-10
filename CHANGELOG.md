@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Implement M1.3 Android command-line, Kubernetes client, OpenTofu-first IaC,
+  and Dev Container modules with module-scoped verification and safety gates.
+- Expose the existing Docker role as reusable `docker-runtime` while preserving
+  the legacy Docker profile.
+
 ## Unreleased (M1.2)
 
 - Isolated mise installation and activation in the narrow `mise-runtime`

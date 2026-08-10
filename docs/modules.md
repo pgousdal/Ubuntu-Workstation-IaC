@@ -1,5 +1,10 @@
 # Modules
 
+Implemented M1.3 modules are `android`, `kubernetes`, `iac`, and
+`devcontainers`; `docker-runtime` is their narrow reusable Docker prerequisite.
+Use `make module-plan MODULE=<name>`, `make module MODULE=<name>`, and
+`make verify-module MODULE=<name>`.
+
 A profile is a user workflow; a module is a reusable capability. Canonical
 metadata is in `config/architecture.yml`; entries have an `implemented`,
 `planned`, or `disabled` status, ordered dependencies, and implementation roles.

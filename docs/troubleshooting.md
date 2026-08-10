@@ -1,5 +1,10 @@
 # Troubleshooting
 
+Start a new shell after applying Android or Dev Containers so managed PATH
+blocks are active. Android SDK components remain pending until explicit license
+opt-in. Kubernetes authentication and Docker group login state remain user
+runtime concerns, not provisioning mutations.
+
 ## Profile/module plan or state migration fails
 
 Run `python3 scripts/workstation_arch.py validate` for registry errors. Unknown,

@@ -1,0 +1,20 @@
+---
+- name: Assert IaC module metadata and command separation
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'x86_64' or allow_unsupported_arch
+      - install_opentofu
+      - not install_terraform
+      - (platform_cloud_tools.iac.tools | selectattr('name', 'equalto', 'opentofu') | first).command == 'tofu'
+      - (platform_cloud_tools.iac.tools | selectattr('name', 'equalto', 'terraform') | first).command == 'terraform'
+    fail_msg: "IaC defaults must remain OpenTofu-first with distinct tofu/terraform commands."
+
+- name: Install enabled IaC command-line tools
+  ansible.builtin.include_role:
+    name: external_binary
+  vars:
+    eb_owner: iac
+    eb_tool: "{{ item }}"
+  loop: "{{ platform_cloud_tools.iac.tools }}"
+  when:
+    - item.enabled or (item.name == 'opentofu' and install_opentofu) or (item.name == 'terraform' and install_terraform) or (item.name == 'packer' and install_packer) or (item.name == 'terragrunt' and install_terragrunt)

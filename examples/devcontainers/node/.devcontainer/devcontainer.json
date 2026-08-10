@@ -1,0 +1,4 @@
+{
+  "name": "Node example",
+  "image": "node:22-bookworm"
+}

@@ -580,6 +580,10 @@ def test_versioned_routes_are_pinned_and_match():
                 "gradle": data["language_runtimes"]["java"]["gradle_version"],
                 "dotnet": data["language_runtimes"]["dotnet"]["sdk_line"],
                 "rust-toolchain": data["language_runtimes"]["rust"]["toolchain"]}
+    for owner in ("kubernetes", "iac"):
+        for tool in data["platform_cloud_tools"][owner]["tools"]:
+            expected[tool["command"]] = tool["version"]
+    expected["devcontainer"] = data["platform_cloud_tools"]["devcontainers"]["version"]
     for t in tool_inventory_data()["tools"]:
         if "expected_version" in t:
             assert t["name"] in expected, f"versioned tool {t['name']} has no pin in group_vars"

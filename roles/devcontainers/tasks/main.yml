@@ -1,0 +1,38 @@
+---
+- name: Assert Dev Container CLI is pinned and user scoped
+  ansible.builtin.assert:
+    that:
+      - devcontainers_enabled
+      - platform_cloud_tools.devcontainers.version | length > 0
+      - platform_cloud_tools.devcontainers.version != 'latest'
+      - platform_cloud_tools.devcontainers.package == '@devcontainers/cli'
+
+- name: Ensure configured Node runtime exists through mise
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", install, "node@{{ mise_node_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+
+- name: Check Dev Container CLI
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/devcontainer", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: devcontainer_existing
+
+- name: Install pinned Dev Container CLI with npm registry integrity
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", exec, "node@{{ mise_node_version }}", --, npm, install, --global, "--prefix={{ workstation_home }}/.local", "{{ platform_cloud_tools.devcontainers.package }}@{{ platform_cloud_tools.devcontainers.version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: true
+  when: >-
+    devcontainer_existing.rc != 0 or platform_cloud_tools.devcontainers.update or
+    (external_tool_version_mode in ['pinned', 'upgrade'] and
+     platform_cloud_tools.devcontainers.version not in (devcontainer_existing.stdout | default('')))

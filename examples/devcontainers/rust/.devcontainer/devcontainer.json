@@ -1,0 +1,4 @@
+{
+  "name": "Rust example",
+  "image": "rust:1.89-bookworm"
+}

@@ -1,5 +1,9 @@
 # Profiles and dependency model
 
+The legacy `docker` profile now composes `docker-runtime` without changing its
+effective identity/base/docker role order. M1.3 modules pull no unrelated
+workflow profiles.
+
 A profile is a user-facing workflow; a module is a reusable capability.
 `config/architecture.yml` is canonical, while `profile_roles` remains a checked
 M0 compatibility view.

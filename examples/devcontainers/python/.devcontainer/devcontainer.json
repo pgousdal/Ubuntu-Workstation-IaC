@@ -1,0 +1,4 @@
+{
+  "name": "Python example",
+  "image": "python:3.13-bookworm"
+}

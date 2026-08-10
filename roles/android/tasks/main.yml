@@ -1,0 +1,121 @@
+---
+- name: Assert Android SDK safety and platform policy
+  ansible.builtin.assert:
+    that:
+      - android_enabled
+      - ansible_facts.architecture == 'x86_64' or allow_unsupported_arch
+      - android_sdk_root.startswith(workstation_home + '/')
+      - not android_create_avd
+      - platform_cloud_tools.android.commandline_tools_url.startswith('https://dl.google.com/android/repository/')
+    fail_msg: "Android requires the official Google archive and a user-owned SDK root; automatic AVD creation is forbidden."
+
+- name: Install host adb and fastboot clients from Ubuntu
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_owner: android
+    pm_required: [adb, fastboot]
+    pm_optional: []
+
+- name: Apply checksum policy to Android command-line tools
+  ansible.builtin.include_role:
+    name: checksum_policy
+  vars:
+    cp_tools:
+      - name: android-commandline-tools
+        version: "{{ platform_cloud_tools.android.commandline_tools_version }}"
+        checksum: "{{ platform_cloud_tools.android.commandline_tools_checksum }}"
+        url: "{{ platform_cloud_tools.android.commandline_tools_url }}"
+
+- name: Check Android sdkmanager installation
+  ansible.builtin.stat:
+    path: "{{ android_sdk_root }}/cmdline-tools/{{ platform_cloud_tools.android.commandline_tools_version }}/bin/sdkmanager"
+  become: true
+  become_user: "{{ workstation_user }}"
+  register: android_sdkmanager_stat
+
+- name: Ensure Android SDK directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  loop:
+    - "{{ android_sdk_root }}"
+    - "{{ android_sdk_root }}/cmdline-tools/{{ platform_cloud_tools.android.commandline_tools_version }}"
+    - "{{ workstation_home }}/.cache/devstation/android"
+  become: true
+
+- name: Download official pinned Android command-line tools
+  ansible.builtin.get_url:
+    url: "{{ platform_cloud_tools.android.commandline_tools_url }}"
+    dest: "{{ workstation_home }}/.cache/devstation/android/commandline-tools-{{ platform_cloud_tools.android.commandline_tools_version }}.zip"
+    checksum: "{{ cp_checksums['android-commandline-tools'] }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: not android_sdkmanager_stat.stat.exists or platform_cloud_tools.android.update
+
+- name: Extract Android command-line tools to staging
+  ansible.builtin.unarchive:
+    src: "{{ workstation_home }}/.cache/devstation/android/commandline-tools-{{ platform_cloud_tools.android.commandline_tools_version }}.zip"
+    dest: "{{ workstation_home }}/.cache/devstation/android"
+    remote_src: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: not android_sdkmanager_stat.stat.exists or platform_cloud_tools.android.update
+
+- name: Copy Android command-line payload into versioned SDK directory
+  ansible.builtin.command:
+    argv: [cp, -a, "{{ workstation_home }}/.cache/devstation/android/cmdline-tools/.", "{{ android_sdk_root }}/cmdline-tools/{{ platform_cloud_tools.android.commandline_tools_version }}/"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  changed_when: true
+  when: not android_sdkmanager_stat.stat.exists or platform_cloud_tools.android.update
+
+- name: Accept Android SDK licenses after explicit opt-in
+  ansible.builtin.command:
+    argv: ["{{ android_sdk_root }}/cmdline-tools/{{ platform_cloud_tools.android.commandline_tools_version }}/bin/sdkmanager", --licenses, "--sdk_root={{ android_sdk_root }}"]
+    stdin: "y\ny\ny\ny\ny\ny\ny\ny\ny\ny\n"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ workstation_home }}/.local/share/mise/shims:/usr/bin:/bin"
+  changed_when: false
+  when: android_accept_licenses
+
+- name: Install declared Android SDK packages after license opt-in
+  ansible.builtin.command:
+    argv: "{{ [android_sdk_root + '/cmdline-tools/' + platform_cloud_tools.android.commandline_tools_version + '/bin/sdkmanager', '--sdk_root=' + android_sdk_root] + android_sdk_components + ([ 'emulator', android_emulator_system_image ] if android_install_emulator else []) }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+    PATH: "{{ workstation_home }}/.local/share/mise/shims:/usr/bin:/bin"
+  changed_when: false
+  when: android_accept_licenses
+
+- name: Configure Android SDK environment without replacing shell configuration
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.bashrc"
+    marker: "# {mark} DEVSTATION ANDROID SDK"
+    block: |
+      export ANDROID_HOME="{{ android_sdk_root }}"
+      export ANDROID_SDK_ROOT="{{ android_sdk_root }}"
+      export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/cmdline-tools/{{ platform_cloud_tools.android.commandline_tools_version }}/bin:$PATH"
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  become: true
+
+- name: Report pending Android SDK component licenses
+  ansible.builtin.debug:
+    msg: "Android command-line tools installed; platform/build-tools packages remain pending until android_accept_licenses=true."
+  when: not android_accept_licenses

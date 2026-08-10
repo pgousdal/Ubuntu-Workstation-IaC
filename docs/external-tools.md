@@ -1,5 +1,10 @@
 # External tools and version policy
 
+M1.3 pins upstream artifacts in `platform_cloud_tools` in
+`group_vars/all.yml`. Google command-line tools and Helm carry published
+SHA-256 values; other absent hashes warn in development and fail before
+download under strict policy. npm registry integrity is documented separately.
+
 Tools installed from vendors who do not ship a stable Ubuntu package are
 managed by **pinned** versions with an explicit update toggle. Every external
 installer is downloaded with `get_url` from an official release — never by

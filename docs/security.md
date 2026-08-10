@@ -1,5 +1,9 @@
 # Security considerations
 
+M1.3 never stores or prints kubeconfig, cloud credentials, Terraform state, or
+Android device data. It performs no cluster calls, IaC init/apply, container
+builds, AVD creation, or default Android license acceptance.
+
 This repository provisions a personal developer workstation. It favors
 convenience that is safe for a trusted machine and documents the tradeoffs.
 

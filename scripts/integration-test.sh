@@ -144,7 +144,7 @@ docker exec "$CONTAINER" bash -lc '
 '
 
 echo ">>> Module-plan for implemented modules"
-for module in core mise-runtime toolchains rust go java dotnet; do
+for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers; do
   docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"

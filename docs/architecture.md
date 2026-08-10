@@ -1,5 +1,10 @@
 # Architecture
 
+M1.3 implements `android -> java`, `kubernetes -> core`, `iac -> core`, and
+`devcontainers -> docker-runtime + mise-runtime`. `docker-runtime -> core` owns
+the existing Docker role; the `docker` profile composes it, preserving its M0
+resolved role sequence and schema-v2 compatibility.
+
 ## Profile/module registry and state
 
 `config/architecture.yml` is canonical. Its ordered profile, module, and role
