@@ -1,21 +1,20 @@
 ---
-# Toolchains role: uv (Python runtimes + CLI tools) and mise (Node.js).
+# Legacy M0 toolchains role: uv (Python runtimes + CLI tools) and Node.js via
+# the mise capability supplied by the declared mise-runtime prerequisite.
 # External installers are downloaded with get_url from pinned official GitHub
 # releases into a user-owned cache, never by piping a remote script to a shell.
 
-- name: Record tool directories and installer architecture
+- name: Record uv cache and installer architecture
   ansible.builtin.set_fact:
     tool_cache_dir: "{{ workstation_home }}/.cache/devstation"
     uv_arch: "{{ 'x86_64' if ansible_facts.architecture == 'x86_64' else 'aarch64' }}"
-    mise_arch: "{{ 'x64' if ansible_facts.architecture == 'x86_64' else 'arm64' }}"
 
-- name: Apply the external checksum policy to uv and mise
+- name: Apply the external checksum policy to uv
   ansible.builtin.include_role:
     name: checksum_policy
   vars:
     cp_tools:
       - {name: uv, version: "{{ uv_version }}", checksum: "{{ uv_checksum }}", url: "{{ uv_install_url }}"}
-      - {name: mise, version: "{{ mise_version }}", checksum: "{{ mise_checksum }}", url: "{{ mise_install_url }}"}
 
 - name: Ensure user tool cache exists
   ansible.builtin.file:
@@ -92,79 +91,13 @@
   when: uv_install_needed
 
 # ---------------------------------------------------------------------------
-# mise
+# Legacy shell integration unrelated to mise activation
 # ---------------------------------------------------------------------------
-- name: Check existing mise version
-  ansible.builtin.command:
-    argv: ["{{ local_bin }}/mise", --version]
-  become: true
-  become_user: "{{ workstation_user }}"
-  environment:
-    HOME: "{{ workstation_home }}"
-  changed_when: false
-  failed_when: false
-  register: mise_version_check
-
-- name: Set whether mise must be (re)installed (present/pinned/upgrade policy)
-  ansible.builtin.set_fact:
-    mise_install_needed: >-
-      {{ (mise_version_check.rc != 0) or mise_update or
-         (external_tool_version_mode in ['pinned', 'upgrade'] and
-          mise_version not in (mise_version_check.stdout | default(''))) }}
-
-- name: Download mise release archive
-  ansible.builtin.get_url:
-    url: "{{ mise_install_url }}"
-    dest: "{{ tool_cache_dir }}/mise-{{ mise_version }}.tar.gz"
-    checksum: "{{ (cp_checksums['mise'] | length > 0) | ternary(cp_checksums['mise'], omit) }}"
-    mode: "0644"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-  become: true
-  become_user: "{{ workstation_user }}"
-  when: mise_install_needed
-
-- name: Extract mise release archive
-  ansible.builtin.unarchive:
-    src: "{{ tool_cache_dir }}/mise-{{ mise_version }}.tar.gz"
-    dest: "{{ tool_cache_dir }}/mise-src"
-    remote_src: false
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-  become: true
-  become_user: "{{ workstation_user }}"
-  when: mise_install_needed
-
-- name: Locate mise binary in extracted archive
-  ansible.builtin.find:
-    paths: "{{ tool_cache_dir }}/mise-src"
-    pattern: "mise"
-    file_type: file
-  become: true
-  become_user: "{{ workstation_user }}"
-  register: mise_find
-  when: mise_install_needed
-
-- name: Install mise binary to user bin
-  ansible.builtin.copy:
-    src: "{{ item.path }}"
-    dest: "{{ local_bin }}/mise"
-    mode: "0755"
-    owner: "{{ workstation_user }}"
-    group: "{{ workstation_user }}"
-  loop: "{{ mise_find.files | default([]) }}"
-  when: mise_install_needed
-
-# ---------------------------------------------------------------------------
-# shell integration
-# ---------------------------------------------------------------------------
-- name: Configure workstation shell
+- name: Configure legacy toolchain shell helpers
   ansible.builtin.blockinfile:
     path: "{{ workstation_home }}/.bashrc"
     marker: "# {mark} DEVSTATION TOOLCHAIN"
     block: |
-      export PATH="$HOME/.local/bin:$PATH"
-      eval "$("$HOME/.local/bin/mise" activate bash)"
       eval "$(direnv hook bash)"
       eval "$(zoxide init bash)"
     create: true

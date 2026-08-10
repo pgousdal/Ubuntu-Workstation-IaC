@@ -1,0 +1,42 @@
+---
+- name: Validate Java runtime metadata
+  ansible.builtin.assert:
+    that:
+      - language_runtimes.java.manager == 'mise'
+      - language_runtimes.java.distribution == 'temurin'
+      - language_runtimes.java.expected_major == '21'
+      - language_runtimes.java.version is match('^temurin-21')
+      - language_runtimes.java.version_policy in ['present', 'pinned', 'upgrade']
+
+- name: Inspect Java, Maven, and Gradle managed runtimes
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", exec, --, "{{ item.command }}", --version]
+  loop:
+    - {tool: "java@{{ language_runtimes.java.version }}", command: java}
+    - {tool: "maven@{{ language_runtimes.java.maven_version }}", command: mvn}
+    - {tool: "gradle@{{ language_runtimes.java.gradle_version }}", command: gradle}
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: java_runtime_checks
+
+- name: Install missing configured Java build runtimes through mise
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", install, "{{ item.item.tool }}"]
+  loop: "{{ java_runtime_checks.results }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: item.rc != 0 or language_runtimes.java.update or language_runtimes.java.version_policy in ['pinned', 'upgrade']
+
+- name: Configure Java build runtimes as mise global defaults
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", use, --global, "{{ item.item.tool }}"]
+  loop: "{{ java_runtime_checks.results }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  when: item.rc != 0 or language_runtimes.java.update or language_runtimes.java.version_policy in ['pinned', 'upgrade']

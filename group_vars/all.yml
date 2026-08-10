@@ -66,8 +66,8 @@ external_apt_repositories:
 # ---------------------------------------------------------------------------
 profile_roles:
   base: [identity, base]
-  developer: [identity, base, toolchains, developer]
-  ai: [identity, base, toolchains, ai]
+  developer: [identity, base, mise_runtime, toolchains, developer]
+  ai: [identity, base, mise_runtime, toolchains, ai]
   gamedev: [identity, base, gamedev]
   graphics: [identity, base, graphics]
   pixelart: [identity, base, pixelart]
@@ -75,7 +75,7 @@ profile_roles:
   video: [identity, base, video]
   content_creator: [identity, base, video, content_creator]
   retro: [identity, base, retro]
-  embedded: [identity, base, toolchains, embedded]
+  embedded: [identity, base, mise_runtime, toolchains, embedded]
   documentation: [identity, base, documentation]
   networking: [identity, base, networking]
   docker: [identity, base, docker]
@@ -160,7 +160,7 @@ developer_packages:
   - spyder
 
 # ---------------------------------------------------------------------------
-# toolchains (uv, mise, Node.js, Corepack)
+# shared mise-runtime plus legacy toolchains (uv, Node.js, Corepack, Python)
 # ---------------------------------------------------------------------------
 # External-tool version policy. Controls which external channel binaries are
 # reconciled on each run:
@@ -202,6 +202,69 @@ mise_node_version: "22.23.2"
 # Set true to force mise to (re)install the configured Node version on the next
 # run even if it already resolves.
 mise_node_update: false
+
+# M1.2 language runtime registry. This is the canonical source for manager,
+# version/channel, policy, provenance, tools, and platform support metadata.
+# Runtime policies intentionally reuse external_tool_version_mode.
+language_runtimes:
+  rust:
+    enabled: true
+    manager: rustup
+    version_policy: "{{ external_tool_version_mode }}"
+    toolchain: stable
+    profile: default
+    set_default: true
+    update: false
+    installer_url: "https://static.rust-lang.org/rustup/dist/{{ rustup_target }}/rustup-init"
+    installer_checksum: ""
+    checksum_source: "official-rust-distribution-metadata"
+    provenance: official-rust-static
+    platforms: {"24.04": supported, "26.04": supported}
+    required_components: [rustfmt, clippy, rust-analyzer]
+    cargo_tools:
+      - {name: cargo-audit, command: cargo-audit, version: "0.21.2", required: false, enabled: true}
+      - {name: cargo-edit, command: cargo-add, version: "0.13.6", required: false, enabled: true}
+      - {name: cargo-watch, command: cargo-watch, version: "8.5.3", required: false, enabled: true}
+      - {name: cargo-nextest, command: cargo-nextest, version: "0.9.100", required: false, enabled: true}
+      - {name: cargo-expand, command: cargo-expand, version: "1.0.116", required: false, enabled: false}
+      - {name: cargo-bloat, command: cargo-bloat, version: "0.12.1", required: false, enabled: false}
+      - {name: cargo-asm, command: cargo-asm, version: "0.1.16", required: false, enabled: false}
+  go:
+    enabled: true
+    manager: mise
+    version: "1.26.0"
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: mise-go-official
+    platforms: {"24.04": supported, "26.04": supported}
+    tools:
+      - {name: gopls, command: gopls, module: "golang.org/x/tools/gopls", version: "v0.20.0", required: true, enabled: true}
+      - {name: delve, command: dlv, module: "github.com/go-delve/delve/cmd/dlv", version: "v1.27.0", required: true, enabled: true}
+      - {name: staticcheck, command: staticcheck, module: "honnef.co/go/tools/cmd/staticcheck", version: "v0.6.1", required: true, enabled: true}
+      - {name: gofumpt, command: gofumpt, module: "mvdan.cc/gofumpt", version: "v0.8.0", required: true, enabled: true}
+      - {name: golangci-lint, command: golangci-lint, module: "github.com/golangci/golangci-lint/v2/cmd/golangci-lint", version: "v2.12.2", required: false, enabled: true}
+  java:
+    enabled: true
+    manager: mise
+    distribution: temurin
+    version: "temurin-21"
+    expected_major: "21"
+    maven_version: "3.9.11"
+    gradle_version: "9.1.0"
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: mise-java-temurin-official
+    platforms: {"24.04": supported, "26.04": supported}
+  dotnet:
+    enabled: true
+    manager: ubuntu
+    authoritative_support: microsoft-documented-canonical-feed
+    sdk_line: "10.0"
+    package: dotnet-sdk-10.0
+    version_policy: "{{ external_tool_version_mode }}"
+    update: false
+    provenance: ubuntu-official-archive
+    platforms: {"24.04": supported, "26.04": supported}
 
 # local (stdout outside system locations) path where mise/uv and uv tool
 # binaries are placed.

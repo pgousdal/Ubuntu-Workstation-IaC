@@ -39,10 +39,16 @@ applying anything:
 make profile-plan PROFILE=embedded
 ```
 
-M1.1 modules wrap existing M0 capabilities and install no new M1 payloads:
+M1.2 provides four explicit language capability modules. `mise-runtime` is the
+small shared manager prerequisite; legacy `toolchains` still supplies the full
+M0 uv/Python/Node/npm/pnpm behavior:
 
 ```bash
 make module-plan MODULE=core
+make module-plan MODULE=mise-runtime
+make module-plan MODULE=rust
+make module MODULE=rust
+make verify-module MODULE=rust
 make module MODULE=core
 make verify-module MODULE=core
 ```
@@ -168,7 +174,12 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
 
 - Ubuntu system Python is never modified.
 - `uv` manages Python runtimes and isolated CLI tools (system Python untouched).
+- Rust uses rustup; Go and Temurin Java/Maven/Gradle use mise; .NET 10 uses the
+  Microsoft-documented Canonical Ubuntu channel. SDKMAN is not used. These four
+  language modules are explicit opt-ins and do not change existing profiles.
 - `mise` manages Node.js; `pnpm` is enabled through Corepack.
+- `mise-runtime` owns only mise installation and shell activation. Go/Java use
+  it directly; M0 profiles continue through `toolchains`, which depends on it.
 - No `sudo npm install -g`; all Node tooling installs as the workstation user.
 - External installers (uv, mise, arduino-cli) are downloaded with `get_url` from
   pinned official GitHub releases, never via `curl | sh`.
@@ -177,6 +188,8 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
   `docs/external-tools.md`.
 - External checksum policy: `sha256:hex` integrity checks, `dev-warn` default;
   `strict-fail` (or `external_checksums_required: true`) before releasing.
+  Rust is implementation-ready in development warning mode, but its currently
+  empty official rustup-init checksum makes it not strict-release-ready.
 - Platform policy: Ubuntu 24.04 and 26.04 (amd64) are supported; other
   releases/architectures fail unless `allow_unsupported_*` is explicitly set.
 - The workstation user/home are resolved from the account database, never

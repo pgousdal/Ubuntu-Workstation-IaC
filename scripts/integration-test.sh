@@ -143,8 +143,8 @@ docker exec "$CONTAINER" bash -lc '
   echo "    all playbook syntax OK"
 '
 
-echo ">>> Module-plan for implemented M1.1 modules"
-for module in core toolchains; do
+echo ">>> Module-plan for implemented modules"
+for module in core mise-runtime toolchains rust go java dotnet; do
   docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"

@@ -26,6 +26,17 @@ Provisioning is driven by Ansible and organized around reusable roles. The
 canonical registry resolves them; `group_vars/all.yml` retains M0 variables and
 the compatibility `profile_roles` view.
 
+M1.2 adds implemented language modules without changing this model. The narrow
+`mise-runtime` capability resolves `identity, core, mise_runtime`; Go and Java
+depend on it directly, while Rust and .NET depend only on core. Legacy
+`toolchains` also depends on `mise-runtime` and retains uv/Python/Node behavior.
+State is still written only after the complete role plan succeeds.
+
+Existing schema-v2 state containing `toolchains` is intentionally not rewritten.
+When doctor/verify resolve that module, its current dependency closure includes
+`mise-runtime`, so mise is expected without falsely claiming a historical state
+migration. A fresh toolchains/Go/Java apply records the resolved prerequisite.
+
 ## Layout
 
 | Path | Purpose |
@@ -36,7 +47,9 @@ the compatibility `profile_roles` view.
 | `roles/apt_mgmt/` | Shared package-availability mechanism (required fail / optional warn) |
 | `roles/flatpak_mgmt/` | Shared typed-Flatpak availability mechanism |
 | `roles/profile_state/` | Records applied profiles/modules for scoped verification |
-| `roles/*/` | Feature roles (developer, ai, gamedev, embedded, office, ...) |
+| `roles/mise_runtime/` | Shared mise installation, policy, directories, and shell activation |
+| `roles/toolchains/` | Legacy uv/Python/Node/npm/pnpm payload using mise-runtime |
+| `roles/*/` | Other feature roles (developer, ai, gamedev, embedded, office, ...) |
 | `group_vars/all.yml` | Single source of truth for variables, profiles, pinned versions |
 | `scripts/` | `bootstrap.sh`, `doctor.sh`, `integration-test.sh`, and `tool_inventory.yml` |
 | `compose/` | Disposable development services (containers only) |

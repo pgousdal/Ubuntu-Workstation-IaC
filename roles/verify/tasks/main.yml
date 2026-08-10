@@ -98,7 +98,7 @@
 
 - name: Build verification PATH
   ansible.builtin.set_fact:
-    verify_path: "{{ workstation_home }}/.local/bin:{{ workstation_home }}/.local/share/mise/shims:{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin:/usr/bin:/bin"
+    verify_path: "{{ workstation_home }}/.local/bin:{{ workstation_home }}/.cargo/bin:{{ workstation_home }}/go/bin:{{ workstation_home }}/.local/share/mise/shims:{{ workstation_home }}/.local/share/mise/installs/node/{{ mise_node_version }}/bin:/usr/bin:/bin"
 
 - name: Compute profile-scope flags for required tools with explicit profiles
   ansible.builtin.set_fact:

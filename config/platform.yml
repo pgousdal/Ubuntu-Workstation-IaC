@@ -43,3 +43,8 @@ flatpak_audit:
 runtime_audit:
   architectures: {x86_64: {uv: x86_64, mise: x64, arduino_cli: Linux_64bit}}
   status: "Existing GNU/Linux release artifacts and user-scoped PATH activation are release-independent; checksum/version policy unchanged."
+  languages:
+    rust: {manager: rustup, architecture: x86_64-unknown-linux-gnu, "24.04": supported, "26.04": supported, provenance: static.rust-lang.org}
+    go: {manager: mise, architecture: amd64, "24.04": supported, "26.04": supported, provenance: go.dev delegated through mise}
+    java: {manager: mise, architecture: x64, "24.04": supported, "26.04": supported, provenance: Eclipse Temurin delegated through mise}
+    dotnet: {manager: ubuntu, architecture: amd64, "24.04": supported, "26.04": supported, provenance: Canonical archive documented by Microsoft}

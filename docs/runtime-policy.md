@@ -1,0 +1,28 @@
+# Runtime policy
+
+`group_vars/all.yml:language_runtimes` is the canonical typed registry for M1.2
+language managers, recommended versions, provenance, tools, and supported
+platforms. It reuses `external_tool_version_mode`:
+
+- `present` installs a missing runtime and preserves a working installation;
+  doctor reports matching/newer/older/unknown drift.
+- `pinned` reconciles the configured runtime line/version. A future downgrade
+  requiring destructive removal must have a separate explicit opt-in.
+- `upgrade` explicitly asks the authoritative manager/channel to update to the
+  configured target.
+
+Python remains owned by uv; mise owns Node, Go, Temurin Java, Maven, and Gradle;
+rustup owns Rust. .NET 10 is supplied by Canonical's Ubuntu archive, the
+Microsoft-documented supported channel for Ubuntu 24.04 and 26.04. Downloads
+performed by mise delegate artifact integrity to mise and its authoritative
+backend. The staged rustup installer participates in `checksum_policy`; strict
+mode fails before download while its checksum is empty.
+
+Interactive shells use managed PATH blocks and mise activation. Projects can
+override mise versions in their own `mise.toml`; provisioning never reads or
+executes user projects. No global `JAVA_HOME` is hardcoded.
+
+`mise-runtime` is the reusable manager boundary: it owns the pinned mise binary,
+checksum/version policy, user directories, and one managed activation block.
+It owns no runtime payload. `toolchains` supplies the legacy uv/Python/Node
+layer; Go and Java can therefore reuse mise without installing that layer.

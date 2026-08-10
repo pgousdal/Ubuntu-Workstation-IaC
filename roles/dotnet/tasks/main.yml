@@ -1,0 +1,25 @@
+---
+- name: Validate .NET runtime metadata and platform declaration
+  ansible.builtin.assert:
+    that:
+      - language_runtimes.dotnet.manager == 'ubuntu'
+      - language_runtimes.dotnet.authoritative_support == 'microsoft-documented-canonical-feed'
+      - language_runtimes.dotnet.version_policy in ['present', 'pinned', 'upgrade']
+      - language_runtimes.dotnet.platforms[ansible_facts.distribution_version] == 'supported'
+      - ansible_facts.architecture == 'x86_64'
+    fail_msg: ".NET {{ language_runtimes.dotnet.sdk_line }} is not declared supported for this release/architecture. No repository codename substitution is permitted."
+
+- name: Check for an existing working .NET SDK
+  ansible.builtin.command:
+    argv: [dotnet, --list-sdks]
+  changed_when: false
+  failed_when: false
+  register: dotnet_existing
+
+- name: Install .NET SDK from the official Ubuntu archive when required
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: ["{{ language_runtimes.dotnet.package }}"]
+    pm_optional: []
+  when: dotnet_existing.rc != 0 or language_runtimes.dotnet.update or (language_runtimes.dotnet.version_policy in ['pinned', 'upgrade'] and language_runtimes.dotnet.sdk_line not in dotnet_existing.stdout)

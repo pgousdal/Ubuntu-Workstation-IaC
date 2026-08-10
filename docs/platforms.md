@@ -28,3 +28,7 @@ and Aseprite policies are unchanged. Existing uv, mise, Node/Corepack, Python
 CLI, AI CLI, Mermaid, inkjs, and optional Arduino CLI artifacts use GNU/Linux
 architecture mappings rather than Ubuntu codenames, so no 26.04 fallback is
 needed.
+M1.2 audit: rustup, mise Go, and mise Temurin/Maven/Gradle use Linux amd64
+artifacts independent of the Ubuntu codename. .NET 10 is in the built-in
+Canonical archive on both 24.04 and 26.04; Microsoft documents that its own
+package feed is not the Ubuntu channel. See `config/platform.yml`.

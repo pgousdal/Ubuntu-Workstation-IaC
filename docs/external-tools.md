@@ -94,3 +94,7 @@ policy avoids any system-global Node install.
 3. Add a `*_update` toggle (default off).
 4. Add the binary to `scripts/tool_inventory.yml` (with `expected_version` and
    `version_match` for versioned channels) so doctor/verify cover it.
+M1.2 adds the staged official rustup-init executable to this policy. Mise owns
+Go/Java/Maven/Gradle downloads and delegates integrity verification to its
+upstream-aware backends. .NET is an Ubuntu archive package, not a direct
+artifact or Microsoft APT repository.

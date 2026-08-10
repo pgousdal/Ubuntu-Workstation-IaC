@@ -134,7 +134,7 @@ expand_home() { printf '%s' "${1//\$HOME/$HOME}"; }
 # True when at least one comma-separated profile is part of the resolved scope.
 profile_in_scope() {
   local profiles="$1" p
-  [[ -z "$profiles" ]] && return 0      # no profile attribution → global
+  [[ -z "$profiles" ]] && return 1      # no profile owner match; globals bypass this function
   for p in ${profiles//,/ }; do
     case ",$RESOLVED_PROFILES," in
       *",$p,"*) return 0 ;;

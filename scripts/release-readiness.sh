@@ -59,14 +59,28 @@ versioned = [{"name": c["name"], "status": c["status"]}
              for c in checks if c["status"] in ("matching", "older", "newer", "unknown")]
 
 checksum_policy = gv.get("checksum_policy", "")
+policy_override = os.environ.get("CHECKSUM_POLICY_OVERRIDE", "")
+if policy_override:
+    if policy_override not in ("dev-warn", "release-warn", "strict-fail"):
+        raise SystemExit(f"invalid CHECKSUM_POLICY_OVERRIDE: {policy_override}")
+    checksum_policy = policy_override
 cs_required = gv.get("external_checksums_required", False)
 cs_tools = [
     ("uv", gv.get("uv_checksum", "")),
     ("mise", gv.get("mise_checksum", "")),
     ("arduino-cli", gv.get("arduino_cli_checksum", "")),
+    ("rustup-init", gv["language_runtimes"]["rust"].get("installer_checksum", "")),
 ]
 strict = cs_required or checksum_policy == "strict-fail"
 cs_missing = [name for name, cs in cs_tools if not cs]
+rust_checksum = gv["language_runtimes"]["rust"].get("installer_checksum", "")
+rust_readiness = {
+    "implementation_ready": True,
+    "development_install_ready": bool(rust_checksum) or not strict,
+    "strict_release_ready": bool(rust_checksum),
+    "checksum_source": gv["language_runtimes"]["rust"].get("checksum_source", ""),
+    "checksum_missing": not bool(rust_checksum),
+}
 
 ci_path = os.path.join(root, ".github/workflows/ci.yml")
 ci = {"exists": os.path.exists(ci_path)}
@@ -120,12 +134,14 @@ if strict and cs_missing:
 print(json.dumps({
     "platform": sysinfo,
     "support_matrix": support_matrix,
+    "language_modules": {name: {"manager": cfg["manager"], "version": cfg.get("version", cfg.get("toolchain", cfg.get("sdk_line"))), "platforms": cfg["platforms"], "provenance": cfg["provenance"], "smoke_fixture": os.path.isdir(os.path.join(root, "examples/languages", name + "-hello"))} for name, cfg in sorted(gv["language_runtimes"].items())},
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
     "disabled_commercial": disabled_commercial,
     "checksum_policy": {"mode": "strict-fail" if strict else checksum_policy,
                         "missing": cs_missing, "strict": strict},
+    "rust_readiness": rust_readiness,
     "version_drift": versioned,
     "update_checked": doc.get("policy", {}).get("update_checked", 0),
     "ci": ci,
@@ -199,6 +215,9 @@ print(f"4.  disabled commercial apps    {', '.join(f['disabled_commercial']) if 
 cp = f['checksum_policy']
 print(f"5.  checksum policy             mode={cp['mode']} missing={', '.join(cp['missing']) if cp['missing'] else 'none'}"
       f"{' (add official sha256:hex before a strict release)' if cp['missing'] else ''}")
+rust = f["rust_readiness"]
+print(f"    Rust readiness              implementation_ready={yn(rust['implementation_ready'])} development_install_ready={yn(rust['development_install_ready'])} strict_release_ready={yn(rust['strict_release_ready'])}"
+      f"{' (BLOCKER under strict policy: official rustup-init SHA-256 missing)' if rust['checksum_missing'] else ''}")
 drift = [(d['name'], d['status']) for d in f['version_drift'] if d['status'] != 'matching']
 print(f"6.  version drift               {', '.join(f'{n}={s}' for n, s in drift) if drift else 'all matching'}"
       f"{' (update availability known only when checked)' if f.get('update_checked') else ''}")
@@ -212,6 +231,9 @@ print(f"9.  git working tree            clean={yn(git_clean)} whitespace_ok={yn(
 print(f"10. local artifacts missing     {', '.join(f['local_artifacts_missing']) if f['local_artifacts_missing'] else 'none'}")
 print(f"11. login/logout required       {f['requires_new_login']}")
 print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth_pending'] else 'none (informational)'}")
+print("13. language modules            " + ", ".join(
+      f"{name}={cfg['manager']}/{cfg['version']} 24.04={cfg['platforms']['24.04']} 26.04={cfg['platforms']['26.04']} smoke={'yes' if cfg['smoke_fixture'] else 'no'}"
+      for name, cfg in sorted(f["language_modules"].items())))
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

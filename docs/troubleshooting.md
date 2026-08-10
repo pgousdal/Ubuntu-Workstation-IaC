@@ -3,8 +3,8 @@
 ## Profile/module plan or state migration fails
 
 Run `python3 scripts/workstation_arch.py validate` for registry errors. Unknown,
-cyclic, planned, or disabled selections fail before mutation; `rust` is
-planned-only in M1.1. Doctor/verify read v2 `state.yml`, then legacy
+cyclic, planned, or disabled selections fail before mutation. Rust, Go, Java,
+and .NET are implemented in M1.2. Doctor/verify read v2 `state.yml`, then legacy
 `profiles.yml`. The next successful run preserves legacy profiles without
 inferring modules and leaves the legacy file intact.
 
@@ -76,6 +76,20 @@ downgrades, or reconciles — drift is only reported by `make doctor` /
 not a hard requirement. Scope comes from schema-v2 `state.yml` (with legacy
 `profiles.yml` fallback), or explicit profile/module scope flags. If it looks
 wrong, re-run the selection or follow `docs/architecture.md` reset guidance.
+
+For language commands missing only in an existing terminal, start a new login
+shell so the managed mise/Cargo/Go PATH blocks load. Doctor reports
+`requires_new_login`. Under `present`, a different working version is drift,
+not an automatic replacement.
+
+Old state that lists `toolchains` but not `mise-runtime` is valid. Doctor and
+verify resolve the current dependency closure in memory and do not rewrite the
+manifest. A fresh successful application records `mise-runtime` explicitly.
+
+Rust may show `implementation_ready=yes` and `strict_release_ready=no`. This
+means the role is complete but the authoritative rustup-init SHA-256 is not
+configured; keep development warning mode or populate the official checksum
+before enabling strict policy.
 
 ## `make preflight` fails
 

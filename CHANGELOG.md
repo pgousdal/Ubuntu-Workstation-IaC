@@ -1,6 +1,20 @@
 # Changelog
 
-## Unreleased (M1.1)
+## Unreleased (M1.2)
+
+- Isolated mise installation and activation in the narrow `mise-runtime`
+  capability. Go and Java no longer pull the legacy Python/Node `toolchains`
+  payload; existing M0 profiles and legacy `toolchains` state remain compatible.
+- Release readiness now separates Rust implementation/development readiness
+  from strict checksum completeness without weakening strict-fail behavior.
+- Implemented identity-first `rust`, `go`, `java`, and `dotnet` modules with
+  centralized runtime/version/provenance metadata and module-scoped inventory.
+- Added staged rustup, mise-managed Go/Temurin/Maven/Gradle, and .NET 10 from
+  the Microsoft-documented Canonical Ubuntu channel for 24.04 and 26.04.
+- Added static policy tests, deterministic module plans, documentation, and
+  tiny MIT-licensed build smoke fixtures. No runtime was installed on the host.
+
+### M1.1 foundation
 
 - Validated Ubuntu 26.04 amd64 alongside 24.04, including all managed archive
   packages, official components, Docker CE suites, Flatpak host behavior, and

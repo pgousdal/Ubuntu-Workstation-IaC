@@ -198,7 +198,7 @@ def test_uv_installer_no_unguarded_curl():
 
 
 def test_external_installers_use_get_url():
-    for role in ["toolchains", "embedded"]:
+    for role in ["mise_runtime", "toolchains", "embedded"]:
         src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
         assert "get_url" in src, f"{role} external installers must use get_url"
         assert "curl" not in src, f"{role} must not use curl"
@@ -573,7 +573,13 @@ def test_tool_inventory_has_platform_policy():
 def test_versioned_routes_are_pinned_and_match():
     data = vars_data()
     expected = {"uv": data["uv_version"], "mise": data["mise_version"],
-                "node": data["mise_node_version"], "arduino-cli": data["arduino_cli_version"]}
+                "node": data["mise_node_version"], "arduino-cli": data["arduino_cli_version"],
+                "go": data["language_runtimes"]["go"]["version"],
+                "java": data["language_runtimes"]["java"]["expected_major"],
+                "mvn": data["language_runtimes"]["java"]["maven_version"],
+                "gradle": data["language_runtimes"]["java"]["gradle_version"],
+                "dotnet": data["language_runtimes"]["dotnet"]["sdk_line"],
+                "rust-toolchain": data["language_runtimes"]["rust"]["toolchain"]}
     for t in tool_inventory_data()["tools"]:
         if "expected_version" in t:
             assert t["name"] in expected, f"versioned tool {t['name']} has no pin in group_vars"
@@ -632,7 +638,7 @@ def test_version_mode_and_checksum_policy_configured():
 
 def test_checksum_policy_role_exists_and_is_used():
     assert (ROOT / "roles/checksum_policy/tasks/main.yml").exists()
-    for role in ["toolchains", "embedded"]:
+    for role in ["mise_runtime", "toolchains", "embedded"]:
         src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
         assert "checksum_policy" in src, f"{role} must apply the checksum policy"
         assert "cp_checksums" in src, f"{role} must consume normalized cp_checksums"
@@ -643,20 +649,21 @@ def test_checksum_policy_role_exists_and_is_used():
 
 def test_no_invented_checksums():
     data = vars_data()
-    for key in ["uv_checksum", "mise_checksum", "arduino_cli_checksum"]:
-        v = data[key]
+    checksums = {key: data[key] for key in ["uv_checksum", "mise_checksum", "arduino_cli_checksum"]}
+    checksums["rustup_init_checksum"] = data["language_runtimes"]["rust"]["installer_checksum"]
+    for key, v in checksums.items():
         assert v == "" or len(v) == 64 or (":" in v and len(v.split(":")[1]) == 64), \
             f"{key} must be empty or a full sha256:hex"
 
 
 def test_version_modes_guarded_in_roles():
-    for role in ["toolchains", "embedded"]:
+    for role in ["mise_runtime", "toolchains", "embedded"]:
         src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
         assert "external_tool_version_mode" in src, f"{role} must honor the version mode"
 
 
 def test_present_mode_does_not_reconcile_versions():
-    for role in ["toolchains", "embedded"]:
+    for role in ["mise_runtime", "toolchains", "embedded"]:
         src = (ROOT / f"roles/{role}/tasks/main.yml").read_text(encoding="utf-8")
         assert "in ['pinned', 'upgrade']" in src, \
             f"{role} must only reconcile on version mismatch in pinned/upgrade mode"

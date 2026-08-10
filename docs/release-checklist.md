@@ -73,3 +73,13 @@ static gates).
 - [ ] On real Ubuntu 24.04 and 26.04 (amd64) machines: `make profile PROFILE=base` then
       `make verify` both succeed.
 - [ ] Re-run the same profile; no unnecessary changes (idempotence).
+- [ ] All four `language_runtimes` entries have pins, provenance, platform
+      support, inventory ownership, and a smoke fixture.
+- [ ] No SDKMAN, `@latest`, root Cargo/Go install, or remote installer pipe.
+- [ ] Rustup checksum is populated before enabling strict checksum policy.
+      Obtain it only from authoritative Rust distribution metadata for the
+      exact configured target URL and record it as `sha256:<64 hex>`.
+      Preview this gate without editing configuration with
+      `CHECKSUM_POLICY_OVERRIDE=strict-fail make release-readiness`.
+- [ ] `mise-runtime` is the sole mise installer/activation owner; Go and Java
+      plans do not include the legacy `toolchains` payload.

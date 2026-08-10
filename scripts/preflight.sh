@@ -125,7 +125,7 @@ for p in base developer ai office; do
     fail "PROFILE=$p failed to resolve"
   fi
 done
-for m in core toolchains; do
+for m in core mise-runtime toolchains rust go java dotnet; do
   if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
     ok "MODULE=$m resolves"
   else
@@ -166,20 +166,67 @@ tools = [
     ("uv", gv.get("uv_checksum", ""), gv.get("uv_install_url", "")),
     ("mise", gv.get("mise_checksum", ""), gv.get("mise_install_url", "")),
     ("arduino-cli", gv.get("arduino_cli_checksum", ""), gv.get("arduino_cli_install_url", "")),
+    ("rustup-init", gv["language_runtimes"]["rust"].get("installer_checksum", ""), gv["language_runtimes"]["rust"].get("installer_url", "")),
 ]
 bad = False
 for name, checksum, url in tools:
-    if not url.startswith("https://github.com/"):
-        print(f"   FAIL: {name} URL is not an official github.com release: {url}"); bad = True
+    if not (url.startswith("https://github.com/") or (name == "rustup-init" and url.startswith("https://static.rust-lang.org/rustup/dist/"))):
+        print(f"   FAIL: {name} URL is not an approved authoritative release: {url}"); bad = True
     if strict and not checksum:
         print(f"   FAIL: {name} has no checksum but policy is strict (checksum_policy={checksum_policy})"); bad = True
 if bad:
     sys.exit(1)
 mode = "strict-fail" if strict else checksum_policy
-print(f"   OK: checksum_policy={mode}; all pinned external URLs are official github.com releases")
+print(f"   OK: checksum_policy={mode}; all pinned external URLs use approved authoritative release channels")
 PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "external installer policy" ; else fail "external installer policy"; fi
+
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" <<'PY'
+import sys, yaml
+d = yaml.safe_load(open(sys.argv[1])); runtimes = d.get("language_runtimes", {})
+expected = {"rust": "rustup", "go": "mise", "java": "mise", "dotnet": "ubuntu"}
+assert set(runtimes) == set(expected)
+for name, manager in expected.items():
+    r = runtimes[name]
+    assert r["manager"] == manager
+    assert r["version_policy"] in ("present", "pinned", "upgrade", "{{ external_tool_version_mode }}")
+    assert r["platforms"] == {"24.04": "supported", "26.04": "supported"}
+assert "@latest" not in str(runtimes)
+assert "sdkman" not in str(runtimes).lower()
+print("   OK: language runtime managers, policies, platform declarations, and pins")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "language runtime metadata" ; else fail "language runtime metadata"; fi
+
+python3 - "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/../roles" "$SCRIPT_DIR/../scripts/tool_inventory.yml" <<'PY'
+import pathlib, sys, yaml
+arch = yaml.safe_load(open(sys.argv[1])); roles = pathlib.Path(sys.argv[2])
+inventory = yaml.safe_load(open(sys.argv[3]))
+modules = arch["modules"]
+assert modules["mise-runtime"]["status"] == "implemented"
+assert modules["mise-runtime"]["modules"] == ["core"]
+assert modules["toolchains"]["modules"] == ["mise-runtime"]
+assert modules["go"]["modules"] == ["mise-runtime"]
+assert modules["java"]["modules"] == ["mise-runtime"]
+assert modules["rust"]["modules"] == ["core"]
+assert modules["dotnet"]["modules"] == ["core"]
+mise_owners = [t for t in inventory["tools"] if t["name"] == "mise"]
+assert len(mise_owners) == 1 and mise_owners[0].get("modules") == ["mise-runtime"]
+installers = []
+activators = []
+for path in roles.glob("*/tasks/main.yml"):
+    text = path.read_text()
+    if "dest: \"{{ local_bin }}/mise\"" in text:
+        installers.append(path.parent.parent.name)
+    if 'mise" activate bash' in text:
+        activators.append(path.parent.parent.name)
+assert installers == ["mise_runtime"], installers
+assert activators == ["mise_runtime"], activators
+print("   OK: narrow mise dependency, ownership, installer, and activation boundaries")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "mise runtime architecture" ; else fail "mise runtime architecture"; fi
 
 printf '\nPreflight complete: %d failure(s).\n' "$failures"
 [[ "$failures" -eq 0 ]]

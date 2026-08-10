@@ -5,17 +5,28 @@ metadata is in `config/architecture.yml`; entries have an `implemented`,
 `planned`, or `disabled` status, ordered dependencies, and implementation roles.
 `scripts/workstation_arch.py` is the shared deterministic resolver.
 
-M1.1 exposes only existing M0 capabilities: `core` (base) and `toolchains`
-(uv/mise/Node/Python, depending on core). `rust` is a planned-only registry
-example for tests; it has no payload and cannot be applied.
+M1.2 implements `rust`, `go`, `java`, and `dotnet`. Rust and .NET depend on
+`core`. Go and Java depend on `mise-runtime`, a minimal module owning only mise
+installation, shared directories/policy, and shell activation. Legacy
+`toolchains` depends on the same module but continues to own uv, Python
+runtimes/tools, Node.js, npm, and pnpm. Language modules remain explicit
+selections and are not forced into existing profiles.
 
 ```bash
 make module-plan MODULE=core
+make module-plan MODULE=mise-runtime
 make module MODULE=core
 make verify-module MODULE=core
+make module-plan MODULE=rust
+make module MODULE=rust
+make doctor-module MODULE=rust
 ```
 
 Unknown names, cycles, invalid references, and unavailable dependencies fail
 before mutation. State is recorded only after every resolved role succeeds.
 Tool ownership uses `profiles:` and/or `modules:` in
 `scripts/tool_inventory.yml`; later milestones add ownership with payloads.
+
+Fresh state records the resolved closure (`core,mise-runtime,go`, for example).
+Old state containing `toolchains` remains valid: verification resolves its new
+prerequisite without modifying the state file or changing schema v2.

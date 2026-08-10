@@ -21,8 +21,8 @@ the equivalent M0 role view retained in `group_vars/all.yml`.
 | Profile | Roles applied (prerequisites first) |
 | --- | --- |
 | base | identity, base |
-| developer | identity, base, toolchains, developer |
-| ai | identity, base, toolchains, ai |
+| developer | identity, base, mise_runtime, toolchains, developer |
+| ai | identity, base, mise_runtime, toolchains, ai |
 | gamedev | identity, base, gamedev |
 | graphics | identity, base, graphics |
 | pixelart | identity, base, pixelart |
@@ -30,7 +30,7 @@ the equivalent M0 role view retained in `group_vars/all.yml`.
 | video | identity, base, video |
 | content_creator | identity, base, video, content_creator |
 | retro | identity, base, retro |
-| embedded | identity, base, toolchains, embedded |
+| embedded | identity, base, mise_runtime, toolchains, embedded |
 | documentation | identity, base, documentation |
 | networking | identity, base, networking |
 | docker | identity, base, docker |
@@ -40,7 +40,7 @@ To see what a profile would do **without applying anything**:
 
 ```bash
 make profile-plan PROFILE=embedded
-# PROFILE=embedded ROLES=identity, base, toolchains, embedded (4 roles)
+# PROFILE=embedded ROLES=identity, base, mise_runtime, toolchains, embedded (5 roles)
 ```
 
 Notes:
@@ -52,7 +52,8 @@ Notes:
   workstation user, and the Flathub remote used by later profiles.
 - **toolchains** is pulled in by `ai`, `developer`, and `embedded` because those
   profiles rely on uv tool environments (e.g. `platformio`, `esptool` for
-  embedded) or Node/Node CLIs (ai, developer).
+  embedded) or Node/Node CLIs (ai, developer). Its `mise-runtime` prerequisite
+  owns only the shared mise binary and activation.
 - **gamedev** and **content_creator** only need the Flatpak setup and the apt
   stack from `base`/`video`; they do not pull the full developer toolchain.
 - **video** is self-contained (OBS, HandBrake, MKVToolNix, MediaInfo, FFmpeg).
@@ -62,6 +63,10 @@ Notes:
   see `docs/packages.md` for the required/optional language-pack split.
 - `workstation.yml` applies the union of every profile, so a full install always
   equals the sum of the profiles.
+
+Language platforms are explicit modules in M1.2. Existing profiles and full
+`make apply` defaults are unchanged; use `make module MODULE=rust|go|java|dotnet`
+to opt into each environment. The `gamedev` profile does not require .NET.
 
 ## Profile-scoped verification
 

@@ -30,16 +30,36 @@ modules:
     modules: []
     roles: [base]
     description: Existing M0 base workstation capability
-  toolchains:
+  mise-runtime:
     status: implemented
     modules: [core]
+    roles: [mise_runtime]
+    description: Shared user-scoped mise installation and shell activation
+  toolchains:
+    status: implemented
+    modules: [mise-runtime]
     roles: [toolchains]
-    description: Existing M0 uv, mise, Node.js, and Python tooling capability
+    description: Existing M0 uv, Node.js, and Python tooling capability
   rust:
-    status: planned
-    modules: [toolchains]
-    roles: []
-    description: Reserved for M1.2; no payload is implemented in M1.1
+    status: implemented
+    modules: [core]
+    roles: [rust]
+    description: Rust toolchain and components managed by rustup
+  go:
+    status: implemented
+    modules: [mise-runtime]
+    roles: [go]
+    description: Go runtime managed by mise with pinned user-scoped tools
+  java:
+    status: implemented
+    modules: [mise-runtime]
+    roles: [java]
+    description: Temurin JDK, Maven, and Gradle managed by mise
+  dotnet:
+    status: implemented
+    modules: [core]
+    roles: [dotnet]
+    description: .NET SDK from the Canonical-supported Ubuntu archive channel
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

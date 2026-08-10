@@ -1,0 +1,129 @@
+---
+- name: Record Rust target and user paths
+  ansible.builtin.set_fact:
+    rustup_target: "{{ 'x86_64-unknown-linux-gnu' if ansible_facts.architecture == 'x86_64' else 'unsupported' }}"
+    rust_cargo_home: "{{ workstation_home }}/.cargo"
+
+- name: Validate Rust runtime metadata
+  ansible.builtin.assert:
+    that:
+      - language_runtimes.rust.manager == 'rustup'
+      - language_runtimes.rust.version_policy in ['present', 'pinned', 'upgrade']
+      - rustup_target != 'unsupported'
+
+- name: Check for an existing rustup installation
+  ansible.builtin.command:
+    argv: ["{{ rust_cargo_home }}/bin/rustup", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}"}
+  changed_when: false
+  failed_when: false
+  register: rustup_existing
+
+- name: Apply checksum policy before the rustup installer download
+  ansible.builtin.include_role:
+    name: checksum_policy
+  vars:
+    cp_tools:
+      - name: rustup-init
+        version: "{{ language_runtimes.rust.toolchain }}"
+        checksum: "{{ language_runtimes.rust.installer_checksum }}"
+        url: "{{ language_runtimes.rust.installer_url }}"
+  when: rustup_existing.rc != 0
+
+- name: Ensure Rust installer cache exists
+  ansible.builtin.file:
+    path: "{{ workstation_home }}/.cache/devstation"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  become: true
+
+- name: Stage the authoritative rustup-init executable
+  ansible.builtin.get_url:
+    url: "{{ language_runtimes.rust.installer_url }}"
+    dest: "{{ workstation_home }}/.cache/devstation/rustup-init-{{ rustup_target }}"
+    checksum: "{{ (cp_checksums['rustup-init'] | length > 0) | ternary(cp_checksums['rustup-init'], omit) }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  become: true
+  when: rustup_existing.rc != 0
+
+- name: Install rustup non-interactively as the workstation user
+  ansible.builtin.command:
+    argv:
+      - "{{ workstation_home }}/.cache/devstation/rustup-init-{{ rustup_target }}"
+      - -y
+      - --no-modify-path
+      - --profile
+      - "{{ language_runtimes.rust.profile }}"
+      - --default-toolchain
+      - "{{ language_runtimes.rust.toolchain if language_runtimes.rust.set_default else 'none' }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}", RUSTUP_HOME: "{{ workstation_home }}/.rustup"}
+  when: rustup_existing.rc != 0
+
+- name: Read configured Rust toolchains without mutation
+  ansible.builtin.command:
+    argv: ["{{ rust_cargo_home }}/bin/rustup", toolchain, list]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}", RUSTUP_HOME: "{{ workstation_home }}/.rustup"}
+  changed_when: false
+  register: rust_toolchains
+
+- name: Reconcile the configured Rust toolchain only under pinned or upgrade policy
+  ansible.builtin.command:
+    argv: ["{{ rust_cargo_home }}/bin/rustup", toolchain, install, "{{ language_runtimes.rust.toolchain }}", --profile, "{{ language_runtimes.rust.profile }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}", RUSTUP_HOME: "{{ workstation_home }}/.rustup"}
+  when: language_runtimes.rust.version_policy in ['pinned', 'upgrade'] and (language_runtimes.rust.update or language_runtimes.rust.toolchain not in rust_toolchains.stdout)
+
+- name: Ensure required rustup components are installed
+  ansible.builtin.command:
+    argv: ["{{ rust_cargo_home }}/bin/rustup", component, add, "{{ item }}", --toolchain, "{{ language_runtimes.rust.toolchain }}"]
+  loop: "{{ language_runtimes.rust.required_components }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}", RUSTUP_HOME: "{{ workstation_home }}/.rustup"}
+  changed_when: false
+
+- name: Check configured Cargo utility executables
+  ansible.builtin.stat:
+    path: "{{ rust_cargo_home }}/bin/{{ item.command }}"
+  loop: "{{ language_runtimes.rust.cargo_tools | selectattr('enabled', 'equalto', true) | list }}"
+  register: rust_cargo_tool_stats
+
+- name: Install explicitly pinned Cargo utilities as the workstation user
+  ansible.builtin.command:
+    argv: ["{{ rust_cargo_home }}/bin/cargo", install, "{{ item.item.name }}", --version, "{{ item.item.version }}", --locked]
+  loop: "{{ rust_cargo_tool_stats.results }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", CARGO_HOME: "{{ rust_cargo_home }}", RUSTUP_HOME: "{{ workstation_home }}/.rustup", PATH: "{{ rust_cargo_home }}/bin:/usr/bin:/bin"}
+  when: not item.stat.exists
+  register: rust_cargo_install
+  changed_when: rust_cargo_install.rc == 0
+  failed_when: false
+
+- name: Warn when an optional Cargo utility could not be installed
+  ansible.builtin.debug:
+    msg: "Optional Cargo utility {{ item.item.item.name }} {{ item.item.item.version }} could not be installed; core Rust remains usable."
+  loop: "{{ rust_cargo_install.results | default([]) }}"
+  when: item.rc | default(0) != 0
+
+- name: Add Rust user binaries to the managed shell block
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.bashrc"
+    marker: "# {mark} DEVSTATION RUST"
+    block: 'export PATH="$HOME/.cargo/bin:$PATH"'
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  become: true

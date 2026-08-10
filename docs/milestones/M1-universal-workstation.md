@@ -2047,13 +2047,20 @@ M1 is one milestone but SHOULD be implemented in reviewable increments.
 - doctor/verify module scope
 - migration tests
 
-### M1.2 — Language platforms
+### M1.2 — Language platforms (implemented)
 
 - Rust
 - Go
 - Java via mise
 - .NET
 - runtime/version policy
+
+M1.2.1 isolates mise installation/activation in a minimal `mise-runtime`
+prerequisite. Legacy `toolchains` retains its M0 uv/Python/Node payload, while
+Go and Java reuse mise without pulling that broader capability. Existing state
+is resolved compatibly without changing schema v2. Rust remains safe for
+development warning mode and explicitly incomplete for strict release checksum
+policy until authoritative rustup-init SHA-256 metadata is configured.
 
 ### M1.3 — Platform/cloud development
 

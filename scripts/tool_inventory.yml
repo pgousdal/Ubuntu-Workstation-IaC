@@ -40,10 +40,34 @@ tools:
   - {name: rg, category: required, command: "rg --version", profiles: [base], modules: [core]}
   - {name: fdfind, category: required, command: "command -v fdfind", profiles: [base], modules: [core]}
   - {name: uv, category: required, command: "uv --version", expected_version: "0.12.2", version_match: "uv \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/uv"], profiles: [developer, embedded, ai], modules: [toolchains]}
-  - {name: mise, category: required, command: "mise --version", expected_version: "2026.8.2", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/mise"], profiles: [developer, embedded, ai], modules: [toolchains]}
+  - {name: mise, category: required, command: "mise --version", expected_version: "2026.8.2", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/mise"], modules: [mise-runtime]}
   - {name: node, category: required, command: "node --version", expected_version: "22.23.2", version_match: "^v\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/node"], profiles: [developer, embedded, ai], modules: [toolchains]}
   - {name: npm, category: required, command: "npm --version", known_paths: ["$HOME/.local/share/mise/shims/npm"], profiles: [developer, embedded, ai], modules: [toolchains]}
   - {name: pnpm, category: required, command: "pnpm --version", known_paths: ["$HOME/.local/share/mise/shims/pnpm"], profiles: [developer, embedded, ai], modules: [toolchains]}
+  - {name: rustup, category: required, command: "rustup --version", known_paths: ["$HOME/.cargo/bin/rustup"], modules: [rust]}
+  - {name: rustc, category: required, command: "rustc --version", known_paths: ["$HOME/.cargo/bin/rustc"], modules: [rust]}
+  - {name: cargo, category: required, command: "cargo --version", known_paths: ["$HOME/.cargo/bin/cargo"], modules: [rust]}
+  - {name: rustfmt, category: required, command: "rustfmt --version", known_paths: ["$HOME/.cargo/bin/rustfmt"], modules: [rust]}
+  - {name: clippy, category: required, command: "cargo clippy --version", known_paths: ["$HOME/.cargo/bin/cargo"], modules: [rust]}
+  - {name: rust-analyzer, category: required, command: "rust-analyzer --version", known_paths: ["$HOME/.cargo/bin/rust-analyzer"], modules: [rust]}
+  - {name: rust-toolchain, category: required, command: "rustup show active-toolchain", expected_version: stable, version_match: "^\\Kstable", known_paths: ["$HOME/.cargo/bin/rustup"], modules: [rust]}
+  - {name: cargo-audit, category: optional, command: "cargo-audit --version", known_paths: ["$HOME/.cargo/bin/cargo-audit"], modules: [rust]}
+  - {name: cargo-add, category: optional, command: "cargo-add --version", known_paths: ["$HOME/.cargo/bin/cargo-add"], modules: [rust]}
+  - {name: cargo-watch, category: optional, command: "cargo-watch --version", known_paths: ["$HOME/.cargo/bin/cargo-watch"], modules: [rust]}
+  - {name: cargo-nextest, category: optional, command: "cargo-nextest --version", known_paths: ["$HOME/.cargo/bin/cargo-nextest"], modules: [rust]}
+  - {name: go, category: required, command: "go version", expected_version: "1.26.0", version_match: "go version go\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/go"], modules: [go]}
+  - {name: gopls, category: required, command: "gopls version", known_paths: ["$HOME/go/bin/gopls"], modules: [go]}
+  - {name: dlv, category: required, command: "dlv version", known_paths: ["$HOME/go/bin/dlv"], modules: [go]}
+  - {name: staticcheck, category: required, command: "staticcheck -version", known_paths: ["$HOME/go/bin/staticcheck"], modules: [go]}
+  - {name: gofumpt, category: required, command: "gofumpt -version", known_paths: ["$HOME/go/bin/gofumpt"], modules: [go]}
+  - {name: golangci-lint, category: optional, command: "golangci-lint version", known_paths: ["$HOME/go/bin/golangci-lint"], modules: [go]}
+  - {name: java, category: required, command: "java --version", expected_version: "21", version_match: "\\K21(?=\\.)", known_paths: ["$HOME/.local/share/mise/shims/java"], modules: [java]}
+  - {name: javac, category: required, command: "javac --version", known_paths: ["$HOME/.local/share/mise/shims/javac"], modules: [java]}
+  - {name: mvn, category: required, command: "mvn --version", expected_version: "3.9.11", version_match: "Apache Maven \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/mvn"], modules: [java]}
+  - {name: gradle, category: required, command: "gradle --version | sed -n '/^Gradle /p'", expected_version: "9.1.0", version_match: "Gradle \\K[0-9][0-9.]*", known_paths: ["$HOME/.local/share/mise/shims/gradle"], modules: [java]}
+  - {name: dotnet, category: required, command: "dotnet --version", expected_version: "10.0", version_match: "^\\K[0-9]+\\.[0-9]+", modules: [dotnet]}
+  - {name: dotnet-info, category: required, command: "dotnet --info", modules: [dotnet]}
+  - {name: dotnet-sdks, category: required, command: "dotnet --list-sdks", modules: [dotnet]}
   - {name: docker, category: required, command: "docker --version", profiles: [docker]}
   - {name: docker-compose, category: required, command: "docker compose version", profiles: [docker]}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}

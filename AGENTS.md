@@ -60,3 +60,8 @@
   committing; run `make integration-test` after structural changes to roles or
   playbooks. `make preflight` is the recommended no-change gate before any real
   provisioning, and `make release-readiness` reports the release gates.
+- Language runtime metadata is canonical in `language_runtimes`; Rust uses
+  rustup, Go/Java/Maven/Gradle use mise, .NET uses the supported Canonical
+  Ubuntu channel, and SDKMAN remains forbidden.
+- `mise-runtime` is the sole owner of mise installation and activation;
+  `toolchains` depends on it and retains the legacy uv/Python/Node payload.

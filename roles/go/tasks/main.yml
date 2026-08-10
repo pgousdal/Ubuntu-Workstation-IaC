@@ -1,0 +1,69 @@
+---
+- name: Validate Go runtime and tool metadata
+  ansible.builtin.assert:
+    that:
+      - language_runtimes.go.manager == 'mise'
+      - language_runtimes.go.version_policy in ['present', 'pinned', 'upgrade']
+      - language_runtimes.go.version is match('^[0-9]+\\.[0-9]+\\.[0-9]+$')
+
+- name: Check configured Go runtime
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", exec, --, go, version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: go_runtime_check
+
+- name: Install configured Go runtime through mise when missing or explicitly reconciled
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", install, "go@{{ language_runtimes.go.version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: go_runtime_check.rc != 0 or language_runtimes.go.update or (language_runtimes.go.version_policy in ['pinned', 'upgrade'] and language_runtimes.go.version not in go_runtime_check.stdout)
+
+- name: Set Go as the global mise default only when absent or explicitly reconciled
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", use, --global, "go@{{ language_runtimes.go.version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  when: go_runtime_check.rc != 0 or language_runtimes.go.update or language_runtimes.go.version_policy in ['pinned', 'upgrade']
+
+- name: Check configured Go tool executables
+  ansible.builtin.stat:
+    path: "{{ workstation_home }}/go/bin/{{ item.command }}"
+  loop: "{{ language_runtimes.go.tools | selectattr('enabled', 'equalto', true) | list }}"
+  register: go_tool_stats
+
+- name: Install explicitly pinned Go tools as the workstation user
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/mise", exec, "go@{{ language_runtimes.go.version }}", --, go, install, "{{ item.item.module }}@{{ item.item.version }}"]
+  loop: "{{ go_tool_stats.results }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", GOPATH: "{{ workstation_home }}/go", GOBIN: "{{ workstation_home }}/go/bin"}
+  when: not item.stat.exists
+  register: go_tool_install
+  changed_when: go_tool_install.rc == 0
+  failed_when: go_tool_install.rc != 0 and item.item.required
+
+- name: Warn when an optional Go tool could not be installed
+  ansible.builtin.debug:
+    msg: "Optional Go tool {{ item.item.item.name }} {{ item.item.item.version }} could not be installed."
+  loop: "{{ go_tool_install.results | default([]) }}"
+  when: item.rc | default(0) != 0 and not item.item.item.required
+
+- name: Add Go user binaries to the managed shell block
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.bashrc"
+    marker: "# {mark} DEVSTATION GO"
+    block: 'export PATH="$HOME/go/bin:$PATH"'
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  become: true

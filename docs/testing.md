@@ -6,6 +6,11 @@ Architecture-only checks are non-destructive:
 python3 scripts/workstation_arch.py validate --json
 make profile-plan PROFILE=developer
 make module-plan MODULE=core
+make module-plan MODULE=mise-runtime
+make module-plan MODULE=rust
+make module-plan MODULE=go
+make module-plan MODULE=java
+make module-plan MODULE=dotnet
 make preflight
 ```
 
@@ -128,3 +133,12 @@ in CI. After provisioning a machine, confirm with `make verify` and
 
 `.github/workflows/ci.yml` runs static validation and isolated integration in a
 24.04/26.04 target matrix. It never provisions a desktop.
+Language smoke fixtures live in `examples/languages`. Static tests validate all
+four; build commands run only when the corresponding runtime is already
+available or in a disposable runtime test. Normal CI does not download all four
+SDKs.
+
+Architecture tests also preserve legacy `toolchains` state without rewriting
+it, verify fresh Go/Java closures include `mise-runtime`, and enforce one mise
+installer/activation owner. Rust readiness tests keep development warning mode
+separate from strict checksum completeness.
