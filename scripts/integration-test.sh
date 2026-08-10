@@ -118,6 +118,20 @@ docker exec "$CONTAINER" bash -lc '
 '
 echo ">>> Managed package archive availability OK"
 
+echo ">>> Building redistributable C64 fixtures"
+docker exec "$CONTAINER" bash -lc '
+  set -euo pipefail
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get install -y -qq cc65 64tass acme >/dev/null
+  install -m 0755 /repo/roles/retro_debugging/files/retro-prg-info /usr/local/bin/retro-prg-info
+  for project in cc65-hello ca65-hello 64tass-hello sprite-or-screen-demo; do
+    make -C "/repo/examples/c64/$project" clean all >/dev/null
+    test -n "$(find "/repo/examples/c64/$project/build/bin" -type f -name "*.prg" -print -quit)"
+    make -C "/repo/examples/c64/$project" clean >/dev/null
+  done
+  echo "    C64 C/assembly fixtures OK"
+'
+
 echo ">>> Profile-plan for every selectable profile"
 docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
@@ -149,7 +163,7 @@ docker exec "$CONTAINER" bash -lc '
 '
 
 echo ">>> Module-plan for implemented modules"
-for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering; do
+for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering retro-debugging amiga-dev c64-dev; do
   docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"

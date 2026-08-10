@@ -1,0 +1,109 @@
+---
+- name: Install Amiga cross-toolchain build prerequisites
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ amiga_dev_packages }}"
+    pm_optional: "{{ amiga_dev_packages_optional }}"
+
+- name: Check for the configured Amiga GCC
+  ansible.builtin.command:
+    argv: ["{{ retro_development.amiga.install_root }}/bin/m68k-amigaos-gcc", --version]
+  changed_when: false
+  failed_when: false
+  register: amiga_gcc_existing
+
+- name: Check the installed Amiga source revision marker
+  ansible.builtin.command:
+    argv: [grep, -Fx, "{{ retro_development.amiga.gcc.revision }}", "{{ retro_development.amiga.install_root }}/.source-revision"]
+  changed_when: false
+  failed_when: false
+  register: amiga_revision_existing
+
+- name: Decide whether Amiga GCC needs installation or explicit reconciliation
+  ansible.builtin.set_fact:
+    amiga_gcc_reconcile: >-
+      {{ amiga_gcc_existing.rc != 0
+         or retro_development.amiga.gcc.update
+         or (external_tool_version_mode in ['pinned', 'upgrade'] and amiga_revision_existing.rc != 0) }}
+
+- name: Create Amiga toolchain source parent
+  ansible.builtin.file:
+    path: "{{ retro_development.amiga.install_root }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: retro_development.amiga.gcc.enabled
+
+- name: Check out the immutable authoritative amiga-gcc source revision
+  ansible.builtin.git:
+    repo: "{{ retro_development.amiga.gcc.upstream }}"
+    dest: "{{ retro_development.amiga.install_root }}/src/amiga-gcc"
+    version: "{{ retro_development.amiga.gcc.revision }}"
+    update: "{{ external_tool_version_mode != 'present' }}"
+    force: "{{ external_tool_version_mode != 'present' }}"
+    recursive: true
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: retro_development.amiga.gcc.enabled and amiga_gcc_reconcile
+
+- name: Build the pinned Amiga GCC and matching binutils into the user root
+  ansible.builtin.command:
+    argv: [make, all, "PREFIX={{ retro_development.amiga.install_root }}"]
+    chdir: "{{ retro_development.amiga.install_root }}/src/amiga-gcc"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: retro_development.amiga.gcc.enabled and amiga_gcc_reconcile
+
+- name: Record the installed immutable Amiga source revision
+  ansible.builtin.copy:
+    content: "{{ retro_development.amiga.gcc.revision }}\n"
+    dest: "{{ retro_development.amiga.install_root }}/.source-revision"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  when: retro_development.amiga.gcc.enabled and amiga_gcc_reconcile
+
+- name: Add the Amiga toolchain to PATH once
+  ansible.builtin.blockinfile:
+    path: "{{ workstation_home }}/.profile"
+    marker: "# {mark} UBUNTU-WORKSTATION-IAC AMIGA TOOLCHAIN"
+    block: 'export PATH="{{ retro_development.amiga.install_root }}/bin:$PATH"'
+    create: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  when: retro_development.amiga.gcc.enabled
+
+- name: Report optional restricted Amiga toolchains
+  ansible.builtin.debug:
+    msg: "VBCC and VASM/VLINK are disabled local-artifact contracts; no NDK, ROM, or Workbench content is downloaded."
+
+- name: Require local-artifact SHA-256 under strict integrity policy
+  ansible.builtin.assert:
+    that: item.sha256 | length > 0
+    fail_msg: "Enabled local artifact {{ item.name }} needs sha256:hex before inspection under strict policy."
+  loop: "{{ retro_local_artifacts }}"
+  when:
+    - item.enabled
+    - external_checksums_required or checksum_policy == 'strict-fail'
+
+- name: Inspect explicitly enabled Amiga local artifacts without copying them
+  ansible.builtin.stat:
+    path: "{{ item.filename }}"
+    checksum_algorithm: sha256
+  loop: "{{ retro_local_artifacts }}"
+  when: item.enabled
+  register: amiga_local_artifact_stats
+
+- name: Validate explicitly enabled Amiga local artifacts
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.item.sha256 | length == 0 or item.stat.checksum == (item.item.sha256 | regex_replace('^sha256:', ''))
+    fail_msg: "Enabled local artifact {{ item.item.name }} is absent or has the wrong SHA-256."
+  loop: "{{ amiga_local_artifact_stats.results | default([]) }}"
+  when: not (item.skipped | default(false))

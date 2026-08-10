@@ -175,6 +175,22 @@ print(json.dumps({
         "fixtures_present": os.path.isdir(os.path.join(root, "examples", {"security-dev": "security", "reverse-engineering": "reverse-engineering"}.get(name, name))),
         "strict_blockers": [tool["name"] for tool in cfg.get("tools", []) if tool.get("enabled") and tool.get("required") and not tool.get("checksum")],
     } for name, cfg in sorted(gv["analysis_tools"].items())},
+    "retro_development": {
+        "amiga": {
+            "gcc_provenance_complete": bool(gv["retro_development"]["amiga"]["gcc"]["upstream"] and gv["retro_development"]["amiga"]["gcc"]["revision"] and gv["retro_development"]["amiga"]["gcc"]["license"]),
+            "source_revision": gv["retro_development"]["amiga"]["gcc"]["revision"],
+            "build_fixtures": os.path.isdir(os.path.join(root, "examples/amiga")),
+            "ndk_optional": True, "rom_optional": True,
+            "emulator_integration": "bounded-isolated-optional",
+        },
+        "c64": {
+            "toolchains": ["cc65", "ca65", "ld65", "64tass", "acme"],
+            "build_fixtures": os.path.isdir(os.path.join(root, "examples/c64")),
+            "vice_integration": "bounded-isolated-optional",
+            "image_tooling": "optional-c1541",
+            "monitor_support": "monitor-level-symbolic",
+        },
+    },
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -269,6 +285,9 @@ else:
     print(f"8.  compose                     docker present, ok={comp_ok} failed={comp_failed}")
 print(f"9.  git working tree            clean={yn(git_clean)} whitespace_ok={yn(diff_clean)}")
 print(f"10. local artifacts missing     {', '.join(f['local_artifacts_missing']) if f['local_artifacts_missing'] else 'none'}")
+retro = f["retro_development"]
+print(f"    Amiga M1.6 readiness        provenance={yn(retro['amiga']['gcc_provenance_complete'])} fixtures={yn(retro['amiga']['build_fixtures'])} NDK/ROM=optional")
+print(f"    C64 M1.6 readiness          fixtures={yn(retro['c64']['build_fixtures'])} VICE={retro['c64']['vice_integration']} monitor={retro['c64']['monitor_support']}")
 print(f"11. login/logout required       {f['requires_new_login']}")
 print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth_pending'] else 'none (informational)'}")
 print("13. language modules            " + ", ".join(

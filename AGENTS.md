@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- M1.6 retro builds remain ROM/NDK-free by default. Emulator automation is isolated and bounded; restricted Amiga material uses disabled local-artifact contracts.
+
 - M1.5 analysis modules never attach to processes/devices, weaken perf policy, scan arbitrary inputs, refresh vulnerability databases, sign, or install proprietary/offensive tooling. Their Python environments remain isolated.
 
 - Keep provisioning idempotent; re-running a profile must be a no-op.

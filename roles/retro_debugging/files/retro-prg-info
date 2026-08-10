@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# -eq 1 && -f "$1" ]] || { echo "usage: retro-prg-info FILE.prg" >&2; exit 2; }
+size=$(wc -c < "$1")
+(( size >= 2 )) || { echo "ERROR: PRG is shorter than its two-byte load address" >&2; exit 1; }
+read -r lo hi < <(od -An -N2 -tu1 "$1")
+printf 'file=%s\nsize=%s\nload_address=0x%04x\npayload_bytes=%s\n' "$1" "$size" "$((lo + hi * 256))" "$((size - 2))"

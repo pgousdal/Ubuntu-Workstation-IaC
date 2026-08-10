@@ -12,6 +12,9 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
         compose-config syntax test integration-test preflight release-readiness
 
+AMIGA_PROJECT ?= examples/amiga/c-hello
+C64_PROJECT ?= examples/c64/cc65-hello
+
 ## bootstrap: install minimum host dependencies (prepare only)
 bootstrap:
 	./scripts/bootstrap.sh --prepare-only
@@ -123,6 +126,27 @@ preflight:
 ## strict-but-incomplete. Disabled Aseprite and optional LDtk are not gates.
 release-readiness:
 	./scripts/release-readiness.sh
+
+amiga-build amiga-test:
+	$(MAKE) -C $(AMIGA_PROJECT) all
+
+amiga-run:
+	./scripts/retro-emulator.sh amiga $(AMIGA_PROJECT)/build/bin/hello
+
+amiga-clean:
+	$(MAKE) -C $(AMIGA_PROJECT) clean
+
+c64-build c64-test:
+	$(MAKE) -C $(C64_PROJECT) all
+
+c64-run:
+	./scripts/retro-emulator.sh c64 $(C64_PROJECT)/build/bin/hello.prg
+
+c64-monitor:
+	VICE_MONITOR_SCRIPT=$(C64_PROJECT)/monitor.mon ./scripts/retro-emulator.sh c64-monitor $(C64_PROJECT)/build/bin/hello.prg
+
+c64-clean:
+	$(MAKE) -C $(C64_PROJECT) clean
 
 ## compose: start temporary dev services for a compose profile
 compose:

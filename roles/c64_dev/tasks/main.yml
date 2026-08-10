@@ -1,0 +1,11 @@
+---
+- name: Install Ubuntu-packaged C64 cross-development tools
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ c64_dev_packages }}"
+    pm_optional: "{{ c64_dev_packages_optional }}"
+
+- name: Report VICE ownership boundary
+  ansible.builtin.debug:
+    msg: "VICE remains owned by the retro profile; c64-dev installs compilers only and never reads or changes VICE configuration."

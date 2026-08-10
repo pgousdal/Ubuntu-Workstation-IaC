@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.20)
+project(amiga_app C)
+add_executable(amiga_app src/main.c)
+set_target_properties(amiga_app PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
+target_link_options(amiga_app PRIVATE "-Wl,-Map,${CMAKE_BINARY_DIR}/maps/amiga_app.map")

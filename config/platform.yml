@@ -12,7 +12,9 @@ package_audit:
   components:
     main:
       [git, jq, tmux, build-essential, htop, curl, wget, unzip, zip,
-       ca-certificates, gnupg, software-properties-common, cmake, gdb,
+       ca-certificates, gnupg, software-properties-common, cmake, gdb, make,
+       gcc, g++, bison, flex, texinfo, libgmp-dev, libmpfr-dev, libmpc-dev,
+       libisl-dev,
        valgrind, pkg-config, sqlite3, postgresql-client, tcpdump,
        libreoffice-gtk3, libreoffice-gnome, libreoffice-help-en-us,
        libreoffice-l10n-en-gb, libreoffice-l10n-nb,
@@ -35,7 +37,7 @@ package_audit:
        linux-tools-common, heaptrack, hotspot, clang-tidy, cppcheck, iwyu,
        yamllint, ansible-lint, xxd, hexedit, elfutils, patchelf, strace,
        ltrace, apktool, qemu-user, bless, radare2, rizin, binwalk, jadx,
-       dex2jar]
+       dex2jar, cc65, 64tass, acme, lha]
       # M1.4 audited with apt-cache policy in the release environments above.
       # Qucs-S is absent from the supported archives and remains disabled.
     multiverse: [vice]
@@ -62,3 +64,6 @@ analysis_audit:
   "26.04": {status: audited-with-optional-gaps, mechanism: official-archive-package-metadata-and-os-independent-upstream-artifacts}
   optional_archive_packages: [hotspot, iwyu, bless, radare2, rizin, binwalk, jadx, dex2jar]
   note: "Optional packages are queried by apt_mgmt and warn when absent; no package name is silently substituted."
+retro_development_audit:
+  "24.04": {status: audited, c64_channel: ubuntu-official-archive, amiga_channel: pinned-source-build}
+  "26.04": {status: audited, c64_channel: ubuntu-official-archive, amiga_channel: pinned-source-build}

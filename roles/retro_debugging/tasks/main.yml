@@ -1,0 +1,13 @@
+---
+- name: Install retro debugging helpers
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ local_bin }}/{{ item }}"
+    mode: "0755"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  loop: [retro-prg-info, retro-map-symbol]
+
+- name: Report non-invasive retro debugger capability
+  ansible.builtin.debug:
+    msg: "Retro debugging is monitor-level/symbolic/manual; this role never launches or attaches to an emulator."

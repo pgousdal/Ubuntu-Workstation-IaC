@@ -1,5 +1,10 @@
 # Changelog
 
+## M1.6
+
+- Added `amiga-dev`, `c64-dev`, and `retro-debugging` modules and the `retro-developer` profile.
+- Added ROM-free sample builds, templates, bounded FS-UAE/VICE helpers, provenance and legal-artifact policy.
+
 ## Unreleased
 
 - Add M1.5 debugging, profiling, quality, defensive security-development, and reverse-engineering modules with scoped verification, isolated environments, and safe fixtures.

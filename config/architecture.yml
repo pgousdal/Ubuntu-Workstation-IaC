@@ -20,6 +20,7 @@ profiles:
   networking: {status: implemented, profiles: [base], modules: [], roles: [networking]}
   docker: {status: implemented, profiles: [base], modules: [docker-runtime], roles: []}
   office: {status: implemented, profiles: [base], modules: [], roles: [office]}
+  retro-developer: {status: implemented, profiles: [developer, retro], modules: [profiling, reverse-engineering, retro-debugging, amiga-dev, c64-dev], roles: [retro-developer]}
 
 # Modules are reusable capabilities. M1.1 exposes existing M0 capabilities as
 # modules without adding software. Planned entries are metadata only and are
@@ -130,6 +131,21 @@ modules:
     modules: [debugging, java]
     roles: [reverse_engineering]
     description: Open binary, firmware, ELF, and Android analysis tooling
+  retro-debugging:
+    status: implemented
+    modules: [debugging, reverse-engineering]
+    roles: [retro_debugging]
+    description: Retro monitor, symbol, map, listing, and binary-inspection conventions
+  amiga-dev:
+    status: implemented
+    modules: [core, retro-debugging]
+    roles: [amiga_dev]
+    description: Classic m68k Amiga cross-development with legal runtime separation
+  c64-dev:
+    status: implemented
+    modules: [core, retro-debugging]
+    roles: [c64_dev]
+    description: Commodore 64 C and 6502 assembly cross-development
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

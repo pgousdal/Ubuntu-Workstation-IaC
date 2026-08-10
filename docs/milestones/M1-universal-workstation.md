@@ -2101,6 +2101,10 @@ instrumentation, and proprietary tools remain disabled or optional.
 
 ### M1.6 — Retro development
 
+Status: implemented with a pinned authoritative amiga-gcc source build, Ubuntu
+C64 toolchains, ROM-free fixtures, bounded isolated emulator helpers, and
+monitor/symbol debugging conventions.
+
 - Amiga cross-development
 - C64 cross-development
 - retro-debugging

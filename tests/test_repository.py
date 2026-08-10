@@ -22,7 +22,7 @@ TOOL_INVENTORY = ROOT / "scripts/tool_inventory.yml"
 EXPECTED_PROFILES = [
     "base", "developer", "ai", "gamedev", "graphics", "pixelart", "audio",
     "video", "content_creator", "retro", "embedded", "documentation",
-    "networking", "docker", "office",
+    "networking", "docker", "office", "retro-developer",
 ]
 
 
@@ -588,6 +588,7 @@ def test_versioned_routes_are_pinned_and_match():
     expected["debugpy"] = data["analysis_tools"]["debugging"]["debugpy_version"]
     expected["markdownlint"] = data["analysis_tools"]["quality"]["markdownlint_version"]
     expected["semgrep"] = data["analysis_tools"]["security-dev"]["semgrep_version"]
+    expected["m68k-amigaos-gcc"] = data["retro_development"]["amiga"]["gcc"]["gcc_version"]
     for owner in ("quality", "security-dev"):
         for tool in data["analysis_tools"][owner]["tools"]:
             expected[tool["command"]] = tool["version"]

@@ -1,0 +1,4 @@
+---
+- name: Report composed retro developer workflow
+  ansible.builtin.debug:
+    msg: "Retro developer profile composed successfully; target installation remains module-owned."

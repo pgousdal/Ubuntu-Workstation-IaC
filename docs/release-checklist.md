@@ -1,5 +1,7 @@
 # Release checklist
 
+- Validate Amiga source revision/version/license metadata, disabled restricted artifacts, C64 fixtures, monitor helpers, ROM-name/URL scans, and bounded emulator policy.
+
 - Validate all five M1.5 plans, scoped inventory, 24.04/26.04 audit, fixtures, environment separation, strict checksum blockers, and disabled proprietary/offensive defaults.
 - Do not require unrestricted perf, vulnerability databases, process attachment, binary execution, or GUI launch.
 

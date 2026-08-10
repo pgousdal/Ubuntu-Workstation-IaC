@@ -80,6 +80,7 @@ profile_roles:
   networking: [identity, base, networking]
   docker: [identity, base, docker]
   office: [identity, base, office]
+  retro-developer: [identity, base, mise_runtime, toolchains, debugging, developer, retro, profiling, java, reverse_engineering, retro_debugging, amiga_dev, c64_dev, retro-developer]
 
 # Canonical list of selectable profiles (used by tests and documentation).
 selectable_profiles: "{{ profile_roles.keys() | list }}"
@@ -653,6 +654,64 @@ retro_packages:
   - dosbox-x
   - scummvm
   - mame
+
+# M1.6 retro cross-development. Emulator packages remain owned by `retro`.
+retro_development:
+  output_directories: [bin, images, maps, symbols, listings, logs]
+  emulator_timeout_seconds: 15
+  amiga:
+    primary_toolchain: gcc
+    default_cpu: "68000"
+    supported_cpus: ["68000", "68020", "68020-68881"]
+    install_root: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/toolchains/amiga"
+    gcc:
+      enabled: true
+      required: true
+      upstream: "https://codeberg.org/bebbo/amiga-gcc.git"
+      revision: "86f8ba62f7a5035e309600c86962681e1cbacccb"
+      gcc_version: "16.1.0"
+      binutils_version: "2.46"
+      license: "GPL toolchain; bundled target libraries retain their own licenses"
+      channel: pinned-source-build
+      checksum: ""
+      version_policy: "{{ external_tool_version_mode }}"
+      update: false
+    vbcc:
+      enabled: false
+      required: false
+      version: "0.9h"
+      upstream: "https://sun.hasenbraten.de/vbcc/"
+      license: "source-available/free for non-commercial use; redistribution restrictions apply"
+      channel: local-artifact
+    vasm_vlink:
+      enabled: false
+      required: false
+      vasm_version: "2.0"
+      vlink_version: "0.18a"
+      upstream: "https://sun.hasenbraten.de/"
+      license: "source-available; redistribution and commercial-use restrictions apply"
+      channel: local-artifact
+  c64:
+    primary_toolchain: cc65
+    provenance: ubuntu-official-archive
+    platforms: {"24.04": supported, "26.04": supported}
+    packages:
+      required: [cc65, 64tass, acme]
+      optional: []
+    d64_tool: c1541
+    d64_policy: optional-vice-utility
+
+amiga_dev_packages: [git, make, gcc, g++, bison, flex, texinfo, libgmp-dev, libmpfr-dev, libmpc-dev, libisl-dev, lha]
+amiga_dev_packages_optional: []
+c64_dev_packages: [cc65, 64tass, acme]
+c64_dev_packages_optional: []
+
+# Restricted content is only referenced by path. Roles never copy it into the
+# repository and state records module closure only, never paths or contents.
+retro_local_artifacts:
+  - {name: amiga-ndk, module: amiga-dev, enabled: false, required: false, filename: "", sha256: "", legal_note: "User-supplied legally obtained Amiga SDK/NDK.", install_destination: "", extraction: none, verification: existence-and-optional-sha256}
+  - {name: amiga-kickstart, module: amiga-dev, enabled: false, required: false, filename: "", sha256: "", legal_note: "User-supplied legally obtained Kickstart ROM.", install_destination: "", extraction: none, verification: existence-and-optional-sha256}
+  - {name: amiga-workbench, module: amiga-dev, enabled: false, required: false, filename: "", sha256: "", legal_note: "User-supplied legally obtained Workbench media.", install_destination: "", extraction: none, verification: existence-and-optional-sha256}
 
 documentation_packages:
   - pandoc

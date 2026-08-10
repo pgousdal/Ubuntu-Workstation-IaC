@@ -146,6 +146,23 @@ tools:
   - {name: ghidra, category: optional, command: "command -v ghidraRun", modules: [reverse-engineering]}
   - {name: cutter, category: optional, command: "command -v cutter", modules: [reverse-engineering]}
   - {name: imhex, category: optional, command: "command -v imhex", modules: [reverse-engineering]}
+  - {name: retro-prg-info, category: required, command: "retro-prg-info --help >/dev/null 2>&1 || test $? -eq 2", known_paths: ["$HOME/.local/bin/retro-prg-info"], modules: [retro-debugging]}
+  - {name: retro-map-symbol, category: required, command: "retro-map-symbol --help >/dev/null 2>&1 || test $? -eq 2", known_paths: ["$HOME/.local/bin/retro-map-symbol"], modules: [retro-debugging]}
+  - {name: m68k-amigaos-gcc, category: required, command: "m68k-amigaos-gcc --version", expected_version: "16.1.0", version_match: 'm68k-amigaos-gcc[^0-9]*\K[0-9][0-9.]*', known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/toolchains/amiga/bin/m68k-amigaos-gcc"], modules: [amiga-dev]}
+  - {name: m68k-amigaos-ld, category: required, command: "m68k-amigaos-ld --version", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/toolchains/amiga/bin/m68k-amigaos-ld"], modules: [amiga-dev]}
+  - {name: vasmm68k_mot, category: optional, command: "vasmm68k_mot -help", modules: [amiga-dev]}
+  - {name: vlink, category: optional, command: "vlink -h", modules: [amiga-dev]}
+  - {name: vc, category: optional, command: "vc -h", modules: [amiga-dev]}
+  - {name: lha, category: required, command: "lha --version 2>&1 || lha 2>&1 | head -n1", modules: [amiga-dev]}
+  - {name: cc65, category: required, command: "cc65 --version", modules: [c64-dev]}
+  - {name: ca65, category: required, command: "ca65 --version", modules: [c64-dev]}
+  - {name: ld65, category: required, command: "ld65 --version", modules: [c64-dev]}
+  - {name: cl65, category: required, command: "cl65 --version", modules: [c64-dev]}
+  - {name: 64tass, category: required, command: "64tass --version", modules: [c64-dev]}
+  - {name: acme, category: required, command: "acme --version", modules: [c64-dev]}
+  - {name: c1541, category: optional, command: "c1541 -version", profiles: [retro], modules: [c64-dev]}
+  - {name: vice-c64, category: optional, command: "command -v x64sc >/dev/null || command -v x64 >/dev/null", profiles: [retro], modules: [c64-dev]}
+  - {name: fs-uae, category: optional, command: "fs-uae --version", profiles: [retro], modules: [amiga-dev]}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
   - {name: clang, category: required, command: "clang --version", profiles: [developer]}
   - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}

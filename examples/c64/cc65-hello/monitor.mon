@@ -1,0 +1,4 @@
+load_labels "build/symbols/hello.lbl"
+registers
+disassemble
+quit

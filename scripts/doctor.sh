@@ -394,6 +394,40 @@ if module_in_scope kubernetes; then
     rows_msg+=("kubeconfig|no cluster access attempted")
   fi
 fi
+if module_in_scope amiga-dev; then
+  primary="$(python3 - "$GROUP_VARS" <<'PY'
+import sys,yaml
+v=yaml.safe_load(open(sys.argv[1])); print(v['retro_development']['amiga']['primary_toolchain'])
+PY
+)"
+  rows_status+=("amiga-primary-toolchain|configured")
+  rows_msg+=("amiga-primary-toolchain|$primary")
+  if command -v m68k-amigaos-gcc >/dev/null 2>&1 || [[ -x "$HOME/.local/share/ubuntu-workstation-iac/toolchains/amiga/bin/m68k-amigaos-gcc" ]]; then
+    rows_status+=("amiga_build_ready|build_only_ready")
+  else
+    rows_status+=("amiga_build_ready|missing_required")
+  fi
+  rows_msg+=("amiga_build_ready|freestanding builds do not require NDK or ROM material")
+  rows_status+=("amiga_ndk_optional_missing|missing_optional" "amiga-debugger|monitor_level_manual")
+  rows_msg+=("amiga_ndk_optional_missing|disabled local-artifact contract" "amiga-debugger|map/listing correlation; no source-level claim")
+  if command -v fs-uae >/dev/null 2>&1; then
+    rows_status+=("amiga_emulator_runtime_missing|configured_runtime_missing_system_material")
+  else
+    rows_status+=("amiga_emulator_runtime_missing|missing_optional")
+  fi
+  rows_msg+=("amiga_emulator_runtime_missing|doctor does not read or launch runtime material")
+fi
+if module_in_scope c64-dev; then
+  vice_cmd="$(command -v x64sc || command -v x64 || true)"
+  rows_status+=("c64-primary-toolchain|configured" "c64-monitor|monitor_level_symbolic")
+  rows_msg+=("c64-primary-toolchain|cc65" "c64-monitor|VICE labels/scripts; emulator is not launched")
+  rows_status+=("c64-vice-command|$([[ -n "$vice_cmd" ]] && echo installed || echo missing_optional)")
+  rows_msg+=("c64-vice-command|${vice_cmd:-x64sc/x64 not detected}")
+fi
+if module_in_scope retro-debugging; then
+  rows_status+=("retro-output-conventions|configured" "retro-emulator-launch|disabled")
+  rows_msg+=("retro-output-conventions|bin,images,maps,symbols,listings,logs" "retro-emulator-launch|doctor never launches or attaches")
+fi
 
 if $JSON_MODE; then
   checks_json="["

@@ -1,5 +1,7 @@
 # Local artifacts
 
+M1.6 adds disabled typed references for Amiga NDK, Kickstart, and Workbench. They support optional SHA-256 checks and are never copied into Git or recorded in state.
+
 `files/local-apps/` and `files/godot-addons/` hold official, versioned artifacts
 for applications that have no stable official OS channel on the supported
 release, and for per-project Godot add-ons. The directories are gitignored to

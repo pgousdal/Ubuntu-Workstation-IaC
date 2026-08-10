@@ -1,5 +1,7 @@
 # Runtime policy
 
+Non-APT retro toolchains install beneath the workstation user's `.local/share/ubuntu-workstation-iac/toolchains`; they never replace system GCC.
+
 Debugging, security development, reverse engineering, and RF design use distinct uv environments under `~/.local/share/ubuntu-workstation-iac/`. No M1.5 role uses system pip; markdownlint uses the mise-managed Node runtime with a user prefix.
 
 Dev Container CLI uses npm under a mise-managed Node runtime as the workstation

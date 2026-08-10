@@ -1,5 +1,7 @@
 # External tools and version policy
 
+Amiga GCC is pinned by immutable authoritative Git revision. VBCC/VASM/VLINK are restricted local-artifact channels and are disabled by default.
+
 M1.5 binaries use pinned official release URLs through `external_binary`. Checksums are never fabricated: strict policy fails before download and release readiness enumerates missing official SHA-256 values.
 
 M1.3 pins upstream artifacts in `platform_cloud_tools` in

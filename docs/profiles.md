@@ -1,6 +1,8 @@
 # Profiles and dependency model
 
-The developer profile now composes `debugging`; GDB, LLDB, and Valgrind moved from the legacy role to that canonical owner without changing the effective developer payload. No M1.6 profile is introduced.
+`retro-developer` is the development profile; lightweight `retro` remains emulator-only and unchanged.
+
+The developer profile composes `debugging`; GDB, LLDB, and Valgrind moved from the legacy role to that canonical owner without changing the effective developer payload.
 
 The legacy `docker` profile now composes `docker-runtime` without changing its
 effective identity/base/docker role order. M1.3 modules pull no unrelated

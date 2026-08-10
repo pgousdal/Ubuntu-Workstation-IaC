@@ -1,5 +1,7 @@
 # Security considerations
 
+M1.6 never downloads ROMs, Workbench, NDK, commercial compilers, or game assets. Emulator automation uses a fresh temporary configuration and a mandatory timeout.
+
 M1.5 is defensive engineering only. Provisioning and health checks do presence/version/import checks: no scans, DB refresh, key creation/signing, process/device attachment, sysctl weakening, or offensive frameworks.
 
 M1.3 never stores or prints kubeconfig, cloud credentials, Terraform state, or

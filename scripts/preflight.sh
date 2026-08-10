@@ -271,5 +271,34 @@ PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "M1.5 analysis policy" ; else fail "M1.5 analysis policy"; fi
 
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/.." <<'PY'
+import pathlib, re, sys, yaml
+gv=yaml.safe_load(open(sys.argv[1])); arch=yaml.safe_load(open(sys.argv[2])); root=pathlib.Path(sys.argv[3])
+mods=("amiga-dev","c64-dev","retro-debugging")
+assert all(arch["modules"][m]["status"] == "implemented" for m in mods)
+assert arch["modules"]["retro-debugging"]["modules"] == ["debugging","reverse-engineering"]
+assert arch["profiles"]["retro"]["modules"] == []
+a=gv["retro_development"]["amiga"]; gcc=a["gcc"]
+assert re.fullmatch(r"[0-9a-f]{40}", gcc["revision"])
+assert gcc["upstream"] == "https://codeberg.org/bebbo/amiga-gcc.git"
+assert gcc["channel"] == "pinned-source-build" and gcc["license"]
+assert a["default_cpu"] == "68000"
+for artifact in gv["retro_local_artifacts"]:
+    assert artifact["enabled"] is False and artifact["required"] is False
+    assert artifact["filename"] == "" and artifact["sha256"] == ""
+runner=(root/"scripts/retro-emulator.sh").read_text()
+assert "timeout --signal=TERM" in runner and "mktemp -d" in runner
+assert ".config/vice" not in runner.lower() and ".config/fs-uae" not in runner.lower()
+for target in ("amiga","c64"):
+    for project in (root/"examples"/target).iterdir():
+        assert (project/"README.md").is_file() and (project/"LICENSE").is_file() and (project/"Makefile").is_file()
+for p in root.rglob("*"):
+    if p.is_file() and ".git" not in p.parts:
+        assert p.suffix.lower() not in {".rom", ".adf", ".hdf", ".d64", ".crt"}
+print("   OK: M1.6 provenance, local-artifact, fixture, ROM, and emulator policy")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "M1.6 retro-development policy" ; else fail "M1.6 retro-development policy"; fi
+
 printf '\nPreflight complete: %d failure(s).\n' "$failures"
 [[ "$failures" -eq 0 ]]
