@@ -1,0 +1,31 @@
+---
+- name: Provision selected workstation module
+  hosts: all
+  gather_facts: true
+  vars_files:
+    - "../group_vars/all.yml"
+  tasks:
+    - name: Resolve selected module before mutation
+      ansible.builtin.command:
+        argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", plan, module, "{{ selected_module }}", --json]
+      delegate_to: localhost
+      changed_when: false
+      register: module_plan_result
+
+    - name: Parse selected module plan
+      ansible.builtin.set_fact:
+        selected_plan: "{{ module_plan_result.stdout | from_json }}"
+
+    - name: Apply module prerequisites and implementation roles
+      ansible.builtin.include_role:
+        name: "{{ item }}"
+      loop: "{{ selected_plan.roles }}"
+      loop_control:
+        label: "role={{ item }}"
+
+    - name: Record applied modules only after successful application
+      ansible.builtin.include_role:
+        name: profile_state
+      vars:
+        profile_state_targets: []
+        module_state_targets: "{{ selected_plan.modules }}"

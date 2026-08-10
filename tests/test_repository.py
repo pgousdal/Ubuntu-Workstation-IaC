@@ -12,6 +12,8 @@ PLAYBOOKS = [
     ROOT / "playbooks/workstation.yml",
     ROOT / "playbooks/profile.yml",
     ROOT / "playbooks/profile_plan.yml",
+    ROOT / "playbooks/module.yml",
+    ROOT / "playbooks/module_plan.yml",
     ROOT / "playbooks/verify.yml",
 ]
 COMPOSE_DIRS = ["ai", "databases", "documentation", "testing", "web"]
@@ -154,7 +156,7 @@ def test_platform_variables_are_configured():
 
 
 def test_playbooks_load_group_vars_explicitly():
-    for pb in ["workstation.yml", "profile.yml", "profile_plan.yml", "verify.yml"]:
+    for pb in ["workstation.yml", "profile.yml", "profile_plan.yml", "module.yml", "module_plan.yml", "verify.yml"]:
         text = (ROOT / "playbooks" / pb).read_text(encoding="utf-8")
         assert "group_vars/all.yml" in text, f"{pb} must load group_vars/all.yml explicitly"
 
@@ -853,7 +855,7 @@ def test_tool_inventory_has_libreoffice_scoped_to_office():
 
 def test_doctor_supports_profile_scoping():
     doctor = (ROOT / "scripts/doctor.sh").read_text(encoding="utf-8")
-    for token in ("--profile", "resolve_profiles", "profile_in_scope", "not_in_scope", "profiles.yml"):
+    for token in ("--profile", "resolve_scopes", "profile_in_scope", "not_in_scope", "profiles.yml"):
         assert token in doctor, f"doctor.sh missing {token}"
 
 
@@ -869,14 +871,14 @@ def test_doctor_profile_flag_emits_valid_scoped_json():
 def test_verify_role_is_profile_scoped():
     verify = (ROOT / "roles/verify/tasks/main.yml").read_text(encoding="utf-8")
     for token in ("verify_expected_profiles", "verify_scope_profiles", "verify_not_in_scope",
-                  "verify_selected_profiles", "verify_profiled_flags", "profiles.yml"):
+                  "verify_selected_profiles", "verify_profiled_flags", "legacy_profile_state_file"):
         assert token in verify, f"verify role missing {token}"
-    assert "select('in', item.profiles)" in verify, "verify must test profile membership with `in`"
+    assert "select('in', item.profiles | default([]))" in verify, "verify must test profile membership with `in`"
 
 
 def test_profile_state_role_exists_and_is_wired():
     ps = (ROOT / "roles/profile_state/tasks/main.yml").read_text(encoding="utf-8")
-    for token in ("copy:", "profiles.yml", "0600", "union", "version: 1"):
+    for token in ("workstation_arch.py", "state", "0600", "module_state_targets"):
         assert token in ps, f"profile_state missing {token}"
     wp = (ROOT / "playbooks/workstation.yml").read_text(encoding="utf-8")
     pp = (ROOT / "playbooks/profile.yml").read_text(encoding="utf-8")

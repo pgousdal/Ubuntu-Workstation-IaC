@@ -21,3 +21,4 @@
         name: profile_state
       vars:
         profile_state_targets: "{{ profile_roles.keys() | list }}"
+        module_state_targets: [core, toolchains]

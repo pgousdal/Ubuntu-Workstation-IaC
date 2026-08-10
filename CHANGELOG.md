@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (M1.1)
+
+- Added canonical profile/module metadata, deterministic planning, and module
+  plan/apply/verify interfaces without adding M1 application payloads.
+- Added atomic applied-state schema v2 and non-destructive M0 state migration.
+- Extended doctor, verify, preflight, CI, tests, and documentation for modules.
+
 ## 0.2.2 - unreleased (M0.2.2)
 
 Final M0.2 cleanup: LibreOffice (office profile), profile-scoped verification,

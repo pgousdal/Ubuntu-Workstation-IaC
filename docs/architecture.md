@@ -1,7 +1,30 @@
 # Architecture
 
-Provisioning is driven by Ansible and organized around reusable roles wired
-through a dependency model in `group_vars/all.yml` (`profile_roles`).
+## Profile/module registry and state
+
+`config/architecture.yml` is canonical. Its ordered profile, module, and role
+dependencies use explicit `implemented`, `planned`, or `disabled` status.
+`scripts/workstation_arch.py` provides cycle detection, duplicate collapse, and
+stable plans independently of Ansible. The M0 `profile_roles` map is retained
+and tested for equivalence.
+
+Successful runs atomically write the resolved user's
+`~/.local/state/ubuntu-workstation-iac/state.yml`:
+
+```yaml
+schema_version: 2
+profiles: [base, developer]
+modules: [core, toolchains]
+```
+
+Lists are additive and sorted, and writing occurs only after roles succeed. M0
+`profiles.yml` is read as v1 and its profiles migrate on the next successful
+run; modules start empty and are never inferred. The legacy file stays intact
+as recovery material. Repeated migration is a no-op.
+
+Provisioning is driven by Ansible and organized around reusable roles. The
+canonical registry resolves them; `group_vars/all.yml` retains M0 variables and
+the compatibility `profile_roles` view.
 
 ## Layout
 
@@ -30,12 +53,9 @@ through a dependency model in `group_vars/all.yml` (`profile_roles`).
 - **verify.yml** — runs the shared tool inventory from `scripts/tool_inventory.yml`
   as the workstation user; non-zero when any required component is missing.
 - **profile_state** (role, invoked at the end of `profile.yml` and
-  `workstation.yml`) — writes a user-owned, atomic manifest
-  (`~/.local/state/ubuntu-workstation-iac/profiles.yml`, `version: 1` +
-  `profiles:`) that records every profile actually applied. The union is
-  additive, so re-running or extending a profile never forgets earlier
-  installs. `doctor.sh` and `verify` read this manifest to scope expectations;
-  delete the file to reset the expected scope to `base`.
+  `workstation.yml`) — writes user-owned atomic schema-v2 `state.yml`, recording
+  profiles and modules additively. Doctor and verify fall back to legacy
+  `profiles.yml` when v2 is absent.
 
 All playbooks load `group_vars/all.yml` explicitly via `vars_files` so variables
 resolve independently of working-directory discovery.

@@ -5,11 +5,12 @@
 # Checks (in order, all read-only — nothing is installed or modified):
 #   1. platform inspection (Ubuntu release/arch vs supported policy)
 #   2. shell syntax (bash -n)
-#   3. Ansible playbook syntax (all four playbooks)
+#   3. Ansible playbook syntax (all profile/module playbooks)
 #   4. pytest suite
-#   5. profile-plan for sample profiles (base, developer, ai)
-#   6. Docker Compose config for every Compose project (when Docker present)
-#   7. external installer URL + checksum policy
+#   5. architecture registry, resolver, and state migration fixtures
+#   6. profile/module plan samples
+#   7. Docker Compose config for every Compose project (when Docker present)
+#   8. external installer URL + checksum policy
 #
 # Exits non-zero when any FAIL step fails. Warnings never fail the run.
 #
@@ -69,7 +70,7 @@ if bash -n scripts/*.sh; then ok "all scripts pass bash -n"; else fail "bash -n 
 
 # --- 3. Ansible playbook syntax --------------------------------------------
 step "3. Ansible playbook syntax"
-for pb in workstation profile profile_plan verify; do
+for pb in workstation profile profile_plan module module_plan verify; do
   if ansible-playbook --syntax-check -i inventory/localhost.yml "playbooks/$pb.yml" >/dev/null 2>&1; then
     ok "$pb.yml"
   else
@@ -91,8 +92,25 @@ else
   warn "pytest not found; install pytest+pyyaml in an isolated venv and re-run"
 fi
 
-# --- 5. profile-plan samples ------------------------------------------------
-step "5. profile-plan samples (base, developer, ai, office)"
+# --- 5. architecture validation --------------------------------------------
+step "5. Profile/module architecture and state schema"
+if python3 scripts/workstation_arch.py validate --json >/dev/null; then
+  ok "canonical registry, references, cycles, and statuses"
+else
+  fail "canonical architecture registry"
+fi
+tmp_state_dir="$(mktemp -d)"
+if printf 'version: 1\nprofiles: [developer, base, developer]\n' > "$tmp_state_dir/profiles.yml" &&
+   python3 scripts/workstation_arch.py state --state "$tmp_state_dir/state.yml" --legacy "$tmp_state_dir/profiles.yml" --write --add-module=core >/dev/null &&
+   python3 scripts/workstation_arch.py state --state "$tmp_state_dir/state.yml" --legacy "$tmp_state_dir/profiles.yml" >/dev/null; then
+  ok "state v2 and deterministic legacy migration fixture"
+else
+  fail "state schema/migration fixture"
+fi
+rm -rf "$tmp_state_dir"
+
+# --- 6. plan samples --------------------------------------------------------
+step "6. profile/module plan samples"
 for p in base developer ai office; do
   if ansible-playbook -i inventory/localhost.yml playbooks/profile_plan.yml -e "selected_profile=$p" >/dev/null 2>&1; then
     ok "PROFILE=$p resolves"
@@ -100,9 +118,16 @@ for p in base developer ai office; do
     fail "PROFILE=$p failed to resolve"
   fi
 done
+for m in core toolchains; do
+  if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
+    ok "MODULE=$m resolves"
+  else
+    fail "MODULE=$m failed to resolve"
+  fi
+done
 
-# --- 6. Compose config ------------------------------------------------------
-step "6. Docker Compose config (when Docker present)"
+# --- 7. Compose config ------------------------------------------------------
+step "7. Docker Compose config (when Docker present)"
 if command -v docker >/dev/null 2>&1; then
   for d in ai databases documentation testing web; do
     if docker compose -f "compose/$d/compose.yml" config >/dev/null 2>&1; then
@@ -115,8 +140,8 @@ else
   warn "docker unavailable; skipping compose validation"
 fi
 
-# --- 7. external installer URL + checksum policy ----------------------------
-step "7. External installer URL + checksum policy"
+# --- 8. external installer URL + checksum policy ----------------------------
+step "8. External installer URL + checksum policy"
 python3 - "$SCRIPT_DIR/../group_vars/all.yml" <<'PY'
 import re, sys, yaml
 gv = yaml.safe_load(open(sys.argv[1]))

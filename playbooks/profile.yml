@@ -5,16 +5,21 @@
   vars_files:
     - "../group_vars/all.yml"
   tasks:
-    - name: Validate selected profile
-      ansible.builtin.assert:
-        that:
-          - selected_profile in profile_roles
-        fail_msg: "Unknown profile '{{ selected_profile }}'. Valid profiles: {{ profile_roles.keys() | join(', ') }}"
+    - name: Resolve selected profile before mutation
+      ansible.builtin.command:
+        argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", plan, profile, "{{ selected_profile }}", --json]
+      delegate_to: localhost
+      changed_when: false
+      register: profile_plan_result
+
+    - name: Parse selected profile plan
+      ansible.builtin.set_fact:
+        selected_plan: "{{ profile_plan_result.stdout | from_json }}"
 
     - name: Apply profile prerequisites and the profile role itself
       ansible.builtin.include_role:
         name: "{{ item }}"
-      loop: "{{ profile_roles[selected_profile] }}"
+      loop: "{{ selected_plan.roles }}"
       loop_control:
         label: "role={{ item }}"
 
@@ -22,4 +27,5 @@
       ansible.builtin.include_role:
         name: profile_state
       vars:
-        profile_state_targets: ["{{ selected_profile }}"]
+        profile_state_targets: "{{ selected_plan.profiles }}"
+        module_state_targets: "{{ selected_plan.modules }}"

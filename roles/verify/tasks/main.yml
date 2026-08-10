@@ -4,6 +4,11 @@
     file: "{{ playbook_dir }}/../scripts/tool_inventory.yml"
     name: tool_inventory
 
+- name: Load canonical profile/module architecture
+  ansible.builtin.include_vars:
+    file: "{{ playbook_dir }}/../config/architecture.yml"
+    name: workstation_architecture
+
 # ---------------------------------------------------------------------------
 # Profile-scoped verification: a tool/app is a hard requirement only when one of
 # its owning profiles has been applied. Scope resolution priority:
@@ -11,22 +16,25 @@
 #   > the profile state manifest written by roles/profile_state
 #   > base (a machine with no manifest still validates its base requirements).
 # ---------------------------------------------------------------------------
-- name: Read the profile state manifest (as the workstation user)
-  ansible.builtin.command: cat "{{ profile_state_dir }}/profiles.yml"
+- name: Read applied state v2 or its legacy M0 fallback
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", state, --state, "{{ workstation_state_file }}", --legacy, "{{ legacy_profile_state_file }}"]
   become: true
   become_user: "{{ workstation_user }}"
   changed_when: false
   failed_when: false
   register: verify_state_content
 
-- name: Parse applied profiles from the state manifest
+- name: Parse applied profiles and modules from the state manifest
   ansible.builtin.set_fact:
-    verify_state_profiles: "{{ (verify_state_content.stdout | from_yaml).get('profiles', []) | default([]) }}"
+    verify_state_profiles: "{{ (verify_state_content.stdout | from_json).profiles | default([]) }}"
+    verify_state_modules: "{{ (verify_state_content.stdout | from_json).modules | default([]) }}"
   when: verify_state_content.rc == 0 and (verify_state_content.stdout | trim) | length > 0
 
 - name: Default applied profiles when the manifest is absent or empty
   ansible.builtin.set_fact:
     verify_state_profiles: []
+    verify_state_modules: []
   when: verify_state_content.rc != 0 or (verify_state_content.stdout | trim) | length == 0
 
 - name: Normalize an explicit scope (accepts a list or a `[...]`/comma string)
@@ -40,20 +48,53 @@
               | split(',') | map('trim') | list)
       }}
 
+- name: Normalize an explicit module scope
+  ansible.builtin.set_fact:
+    verify_explicit_modules_list: >-
+      {{
+        (verify_scope_modules | default([]))
+        if ((verify_scope_modules | default([]) is not string) or (verify_scope_modules | default([]) | length) == 0)
+        else (verify_scope_modules | string
+              | regex_replace('\[', '') | regex_replace('\]', '') | regex_replace('"', '')
+              | split(',') | map('trim') | list)
+      }}
+
 - name: Resolve the selected verification profiles
   ansible.builtin.set_fact:
     verify_selected_profiles: >-
       {{ verify_explicit_profiles_list
          if (verify_explicit_profiles_list | length > 0)
-         else (verify_state_profiles if (verify_state_profiles | length > 0) else ['base']) }}
+         else (verify_state_profiles
+               if (verify_state_profiles | length > 0)
+               else ([] if (verify_explicit_modules_list | length > 0) else ['base'])) }}
+
+- name: Resolve the selected verification modules
+  ansible.builtin.set_fact:
+    verify_selected_modules: >-
+      {{ verify_explicit_modules_list
+         if (verify_explicit_modules_list | length > 0)
+         else verify_state_modules }}
+
+- name: Resolve selected profile plans through the canonical registry
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", plan, profile, "{{ item }}", --json]
+  delegate_to: localhost
+  changed_when: false
+  loop: "{{ verify_selected_profiles }}"
+  register: verify_profile_plans
+
+- name: Resolve selected module plans through the canonical registry
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", plan, module, "{{ item }}", --json]
+  delegate_to: localhost
+  changed_when: false
+  loop: "{{ verify_selected_modules }}"
+  register: verify_module_plans
 
 - name: Compute the expected profile closure
   ansible.builtin.set_fact:
-    verify_expected_profiles: >-
-      {{ (verify_selected_profiles
-          | map('extract', profile_roles)
-          | flatten | unique | list)
-         | select('in', profile_roles.keys() | list) | list | sort }}
+    verify_expected_profiles: "{{ verify_profile_plans.results | map(attribute='stdout') | map('from_json') | map(attribute='profiles') | flatten | unique | sort }}"
+    verify_expected_modules: "{{ ((verify_profile_plans.results + verify_module_plans.results) | map(attribute='stdout') | map('from_json') | map(attribute='modules') | flatten | unique | sort) }}"
 
 - name: Build verification PATH
   ansible.builtin.set_fact:
@@ -63,22 +104,27 @@
   ansible.builtin.set_fact:
     verify_profiled_flags: "{{ (verify_profiled_flags | default([])) + [{
         'name': item.name,
+        'category': item.category,
         'command': item.command,
-        'in_scope': ((verify_expected_profiles | select('in', item.profiles) | list | length) > 0)
+        'in_scope': (((verify_expected_profiles | select('in', item.profiles | default([])) | list | length) > 0)
+                     or ((verify_expected_modules | select('in', item.modules | default([])) | list | length) > 0))
     }] }}"
-  loop: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | selectattr('profiles', 'defined') | list }}"
+  loop: >-
+    {{ (tool_inventory['tools'] | selectattr('profiles', 'defined') | list)
+       + (tool_inventory['tools'] | selectattr('profiles', 'undefined') | selectattr('modules', 'defined') | list) }}
 
 - name: Build expected required lists from the scope flags
   ansible.builtin.set_fact:
-    verify_profiled_required_cmds: "{{ verify_profiled_flags | selectattr('in_scope', 'equalto', true) | map(attribute='command') | list }}"
-    verify_profiled_expected_names: "{{ verify_profiled_flags | selectattr('in_scope', 'equalto', true) | map(attribute='name') | list }}"
+    verify_profiled_required_cmds: "{{ verify_profiled_flags | selectattr('category', 'equalto', 'required') | selectattr('in_scope', 'equalto', true) | map(attribute='command') | list }}"
+    verify_profiled_optional_cmds: "{{ verify_profiled_flags | selectattr('category', 'equalto', 'optional') | selectattr('in_scope', 'equalto', true) | map(attribute='command') | list }}"
+    verify_profiled_expected_names: "{{ verify_profiled_flags | selectattr('category', 'equalto', 'required') | selectattr('in_scope', 'equalto', true) | map(attribute='name') | list }}"
     verify_not_in_scope: "{{ verify_profiled_flags | selectattr('in_scope', 'equalto', false) | map(attribute='name') | list }}"
 
 - name: Assemble final required, optional, and versioned lists
   ansible.builtin.set_fact:
-    verify_required: "{{ (tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | selectattr('profiles', 'undefined') | map(attribute='command') | list) + verify_profiled_required_cmds }}"
-    verify_expected_tool_names: "{{ (tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | selectattr('profiles', 'undefined') | map(attribute='name') | list) + verify_profiled_expected_names }}"
-    verify_optional: "{{ tool_inventory['tools'] | selectattr('category', 'equalto', 'optional') | map(attribute='command') | list }}"
+    verify_required: "{{ (tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | selectattr('profiles', 'undefined') | selectattr('modules', 'undefined') | map(attribute='command') | list) + verify_profiled_required_cmds }}"
+    verify_expected_tool_names: "{{ (tool_inventory['tools'] | selectattr('category', 'equalto', 'required') | selectattr('profiles', 'undefined') | selectattr('modules', 'undefined') | map(attribute='name') | list) + verify_profiled_expected_names }}"
+    verify_optional: "{{ (tool_inventory['tools'] | selectattr('category', 'equalto', 'optional') | selectattr('profiles', 'undefined') | selectattr('modules', 'undefined') | map(attribute='command') | list) + verify_profiled_optional_cmds }}"
     verify_versioned: "{{ tool_inventory['tools'] | selectattr('expected_version', 'defined') | list }}"
 
 # ---------------------------------------------------------------------------
@@ -193,13 +239,18 @@
   failed_when: false
   loop: "{{ tool_inventory['flatpaks'] }}"
   register: flatpak_remote_checks
-  when: flatpak_list.rc == 0
+  when:
+    - flatpak_list.rc == 0
+    - item.enabled
+    - (item.profile | default('')) in verify_expected_profiles
 
 - name: Build Flatpak remote-availability map
   ansible.builtin.set_fact:
     verify_flatpak_on_remote: "{{ (verify_flatpak_on_remote | default({})) | combine({item.item.id: (item.rc == 0)}) }}"
   loop: "{{ flatpak_remote_checks.results }}"
-  when: flatpak_list.rc == 0
+  when:
+    - flatpak_list.rc == 0
+    - not (item.skipped | default(false))
 
 - name: Classify each Flatpak application
   ansible.builtin.set_fact:
@@ -214,14 +265,14 @@
           'fallback': item.fallback | default(''),
           'status': 'disabled'
             if (not item.enabled)
+            else 'not_in_scope'
+            if ((item.profile | default('')) not in verify_expected_profiles)
             else 'unsupported_on_platform'
             if (flatpak_list.rc != 0)
             else 'installed_required' if (item.required and item.id in flatpak_list.stdout_lines)
             else 'installed_optional' if ((not item.required) and item.id in flatpak_list.stdout_lines)
             else 'license_sensitive_opt_in'
             if item.license_sensitive
-            else 'not_in_scope'
-            if (item.required and (item.profile | default('')) not in verify_expected_profiles)
             else 'unavailable_on_remote'
             if (not (verify_flatpak_on_remote | default({})).get(item.id))
             else ('missing_required' if item.required else 'missing_optional')
@@ -282,5 +333,5 @@
   ansible.builtin.debug:
     msg: >-
       Verification passed: all {{ verify_required | length }} expected required checks OK
-      (scope {{ verify_expected_profiles | join(', ') }}). Optional tools and optional Flatpaks
+      (profiles {{ verify_expected_profiles | join(', ') }}; modules {{ verify_expected_modules | join(', ') }}). Optional tools and optional Flatpaks
       reported above are not fatal; required components from unapplied profiles are not_in_scope.

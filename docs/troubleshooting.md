@@ -1,5 +1,13 @@
 # Troubleshooting
 
+## Profile/module plan or state migration fails
+
+Run `python3 scripts/workstation_arch.py validate` for registry errors. Unknown,
+cyclic, planned, or disabled selections fail before mutation; `rust` is
+planned-only in M1.1. Doctor/verify read v2 `state.yml`, then legacy
+`profiles.yml`. The next successful run preserves legacy profiles without
+inferring modules and leaves the legacy file intact.
+
 ## `make verify` / `make doctor` report a tool as missing after install
 
 Probably no fresh login session. Log out and log back in so the new group
@@ -64,17 +72,14 @@ downgrades, or reconciles — drift is only reported by `make doctor` /
 
 ## doctor / verify report a tool as `not_in_scope`
 
-`not_in_scope` means the tool's owning profile has **not** been applied on this
-machine, so it is correctly not a hard requirement. It is never fatal. The
-applied profiles come from `~/.local/state/ubuntu-workstation-iac/profiles.yml`
-(written at the end of every successful `profile`/`workstation` run), or from an
-explicit `--profile=X` / `make verify-profile PROFILE=X`. If the scope looks
-wrong, re-run the profile (or delete the manifest to reset the expected scope to
-`base`).
+`not_in_scope` means no profile/module owner is selected, so the component is
+not a hard requirement. Scope comes from schema-v2 `state.yml` (with legacy
+`profiles.yml` fallback), or explicit profile/module scope flags. If it looks
+wrong, re-run the selection or follow `docs/architecture.md` reset guidance.
 
 ## `make preflight` fails
 
-`make preflight` is the no-change gate: platform, shell syntax, all four
+`make preflight` is the no-change gate: platform, shell syntax, all profile/module
 playbook syntax checks, pytest, profile-plan for base/developer/ai, Compose
 `config` (when Docker is present), and the external installer URL/checksum
 policy. Warnings (e.g. unsupported dev release) never fail it; `FAIL` lines do.

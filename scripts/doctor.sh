@@ -12,9 +12,9 @@
 # Verification scope: doctor checks a tool/app as required only when one of its
 # owning profiles has been applied. The applied profiles come from the profile
 # state manifest written by roles/profile_state
-# (~/.local/state/ubuntu-workstation-iac/profiles.yml); `--profile=X` overrides
-# the scope to a single profile; with no state file the scope defaults to
-# `base`. Components whose profile has not been applied are reported as
+# (`state.yml`, with transparent legacy `profiles.yml` reading); `--profile=X`
+# or `--module=X` overrides the corresponding scope. Components whose owner is
+# outside both scopes are reported as
 # `not_in_scope` and are never fatal.
 #
 # Classifications:
@@ -34,23 +34,28 @@
 #   ./scripts/doctor.sh --json      deterministic machine-readable JSON
 #   ./scripts/doctor.sh --profile=X  scope expectations to profile X
 #   ./scripts/doctor.sh --json --profile=X
+#   ./scripts/doctor.sh --json --module=X
 set -uo pipefail
 
 JSON_MODE=false
 PROFILE_SCOPE=""
+MODULE_SCOPE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --json) JSON_MODE=true; shift ;;
     --profile=*) PROFILE_SCOPE="${1#--profile=}"; shift ;;
     --profile) PROFILE_SCOPE="$2"; shift 2 ;;
+    --module=*) MODULE_SCOPE="${1#--module=}"; shift ;;
+    --module) MODULE_SCOPE="$2"; shift 2 ;;
     -h|--help) grep '^#' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "Unknown option: $1 (usage: $0 [--json] [--profile=X])" >&2; exit 2 ;;
+    *) echo "Unknown option: $1 (usage: $0 [--json] [--profile=X] [--module=X])" >&2; exit 2 ;;
   esac
 done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="$SCRIPT_DIR/tool_inventory.yml"
-STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/profiles.yml"
+STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/state.yml"
+LEGACY_STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/profiles.yml"
 
 export HOME_VALUE="${HOME:-}"
 export HOME_BIN="$HOME_VALUE/.local/bin"
@@ -58,7 +63,7 @@ export MISE_SHIMS="$HOME_VALUE/.local/share/mise/shims"
 
 # Parse tool_inventory.yml into '|'-delimited lines. A '|' delimiter (non-IFS
 # whitespace) preserves empty fields across the read loop.
-# Tools:  TOOL|name|category|command|known_paths|expected_version|version_match|profiles
+# Tools: TOOL|name|category|command|known_paths|expected_version|version_match|profiles|modules
 # Flatpak: FLATPAK|id|name|profile|enabled|required|license_sensitive|fallback
 # Platform: PLATFORM|distros|releases|arches
 load_inventory() {
@@ -70,7 +75,7 @@ def s(x):
     return str(x or "").replace("\t", " ").replace("\n", " ").replace("|", " ")
 for t in inv.get("tools", []):
     kp = ";".join(t.get("known_paths", []))
-    print(f"TOOL|{s(t['name'])}|{s(t['category'])}|{s(t['command'])}|{s(kp)}|{s(t.get('expected_version',''))}|{s(t.get('version_match',''))}|{','.join(t.get('profiles', []))}")
+    print(f"TOOL|{s(t['name'])}|{s(t['category'])}|{s(t['command'])}|{s(kp)}|{s(t.get('expected_version',''))}|{s(t.get('version_match',''))}|{','.join(t.get('profiles', []))}|{','.join(t.get('modules', []))}")
 for f in inv.get("flatpaks", []):
     print(f"FLATPAK|{s(f['id'])}|{s(f.get('name', f['id']))}|{s(f.get('profile',''))}|{int(f.get('enabled', True))}|{int(f.get('required', False))}|{int(f.get('license_sensitive', False))}|{s(f.get('fallback',''))}")
 pl = inv.get("platform", {})
@@ -82,30 +87,26 @@ PY
   fi
 }
 
-# Resolve the profiles whose requirements apply. Priority: explicit --profile,
-# then the profile state manifest (roles/profile_state), then `base` (so a
-# machine with no manifest still validates its base requirements).
-resolve_profiles() {
-  python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$STATE_FILE" "${PROFILE_SCOPE:-}" <<'PY'
-import os, sys, yaml
-gv = yaml.safe_load(open(sys.argv[1]))
-profile_roles = gv.get("profile_roles", {})
-state_file, scope = sys.argv[2], sys.argv[3]
-if scope:
-    selected = [scope]
-elif state_file and os.path.exists(state_file):
-    try:
-        selected = yaml.safe_load(open(state_file)).get("profiles", []) or []
-    except Exception:
-        selected = []
-else:
-    selected = ["base"]
-out = set()
-for p in selected:
-    for r in profile_roles.get(p, []):
-        if r in profile_roles:
-            out.add(r)
-print(",".join(sorted(out)))
+# Resolve scopes through the same registry/state implementation as plans.
+resolve_scopes() {
+  python3 - "$SCRIPT_DIR" "$STATE_FILE" "$LEGACY_STATE_FILE" "$PROFILE_SCOPE" "$MODULE_SCOPE" <<'PY'
+import json, subprocess, sys
+script, state, legacy, profile, module = sys.argv[1:]
+arch = script + "/workstation_arch.py"
+raw = subprocess.check_output(["python3", arch, "state", "--state", state, "--legacy", legacy], text=True)
+applied = json.loads(raw)
+profiles = [profile] if profile else applied["profiles"]
+modules = [module] if module else applied["modules"]
+if not profiles and not modules:
+    profiles = ["base"]
+resolved_p, resolved_m, statuses = set(), set(), {}
+for kind, names in (("profile", profiles), ("module", modules)):
+    for name in names:
+        out = subprocess.check_output(["python3", arch, "plan", kind, name, "--json", "--allow-unavailable"], text=True)
+        plan = json.loads(out)
+        resolved_p.update(plan["profiles"]); resolved_m.update(plan["modules"])
+        if kind == "module": statuses[name] = plan["status"]
+print(",".join(sorted(resolved_p)) + "|" + ",".join(sorted(resolved_m)) + "|" + json.dumps(statuses, sort_keys=True, separators=(",", ":")))
 PY
 }
 
@@ -139,6 +140,15 @@ profile_in_scope() {
   return 1
 }
 
+module_in_scope() {
+  local modules="$1" m
+  [[ -z "$modules" ]] && return 1
+  for m in ${modules//,/ }; do
+    case ",$RESOLVED_MODULES," in *",$m,"*) return 0 ;; esac
+  done
+  return 1
+}
+
 # Detect platform (best-effort; never fatal here).
 detect_platform() {
   local dist="unknown" release="unknown" arch="unknown"
@@ -153,9 +163,14 @@ detect_platform() {
 }
 
 run_tool_checks() {
-  local name category cmd known_paths expected vm profiles out login p st
-  while IFS=$'|' read -r name category cmd known_paths expected vm profiles; do
+  local name category cmd known_paths expected vm profiles modules out login p st
+  while IFS=$'|' read -r name category cmd known_paths expected vm profiles modules; do
     [[ -z "$name" ]] && continue
+    if [[ -n "$profiles" || -n "$modules" ]] && ! profile_in_scope "$profiles" && ! module_in_scope "$modules"; then
+      rows_status+=("$name|not_in_scope")
+      rows_msg+=("$name|owner not in profile/module scope (profiles=${profiles}; modules=${modules})")
+      continue
+    fi
     out=""
     if bash -lc "$cmd" >/dev/null 2>&1; then
       out="$(bash -lc "$cmd" 2>/dev/null | head -n1)"
@@ -193,11 +208,6 @@ run_tool_checks() {
       rows_msg+=("$name|")
       continue
     fi
-    if ! profile_in_scope "$profiles"; then
-      rows_status+=("$name|not_in_scope")
-      rows_msg+=("$name|profile(s) not applied (${profiles})")
-      continue
-    fi
     if [[ "$category" == "required" ]]; then
       missing_required=$((missing_required+1))
       rows_status+=("$name|missing_required")
@@ -221,6 +231,11 @@ run_flatpak_checks() {
     if [[ "$enabled" == "0" ]]; then
       rows_status+=("$id|disabled")
       rows_msg+=("$id|intentionally disabled${license:+; license-sensitive, opt-in}")
+      continue
+    fi
+    if ! profile_in_scope "$profile"; then
+      rows_status+=("$id|not_in_scope")
+      rows_msg+=("$id|profile '$profile' not applied")
       continue
     fi
     if [[ "$available" -eq 0 ]]; then
@@ -298,8 +313,22 @@ case ",$supported_arches," in
   *",$sys_arch,"*) arch_supported=true ;;
 esac
 
-# Resolve the profile scope and run the checks.
-RESOLVED_PROFILES="$(resolve_profiles)"
+# Resolve profile/module scope and run the checks.
+scope_line="$(resolve_scopes)" || exit 2
+RESOLVED_PROFILES="${scope_line%%|*}"
+scope_rest="${scope_line#*|}"
+RESOLVED_MODULES="${scope_rest%%|*}"
+MODULE_STATUSES="${scope_rest#*|}"
+while IFS=$'\t' read -r scoped_module scoped_status; do
+  [[ -z "$scoped_module" ]] && continue
+  rows_status+=("module:$scoped_module|$scoped_status")
+  rows_msg+=("module:$scoped_module|module implementation status")
+done < <(python3 - "$MODULE_STATUSES" <<'PY'
+import json, sys
+for name, status in sorted(json.loads(sys.argv[1]).items()):
+    print(f"{name}\t{status}")
+PY
+)
 run_tool_checks < "$TMP_TOOLS"
 run_flatpak_checks < "$TMP_FLATPAKS"
 
@@ -324,8 +353,8 @@ if $JSON_MODE; then
   printf '{\n'
   printf '  "system": {"id": "%s", "release": "%s", "arch": "%s", "release_supported": "%s", "arch_supported": "%s"},\n' \
     "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
-  printf '  "policy": {"supported_releases": "%s", "supported_arches": "%s", "profile_scope": "%s", "update_checked": %s},\n' \
-    "$supported_releases" "$supported_arches" "$RESOLVED_PROFILES" "$update_checked"
+  printf '  "policy": {"supported_releases": "%s", "supported_arches": "%s", "profile_scope": "%s", "module_scope": "%s", "module_statuses": %s, "update_checked": %s},\n' \
+    "$supported_releases" "$supported_arches" "$RESOLVED_PROFILES" "$RESOLVED_MODULES" "$MODULE_STATUSES" "$update_checked"
   printf '  "checks": %s,\n' "$checks_json"
   printf '  "summary": {"missing_required": %d, "missing_optional": %d, "requires_new_login": %d}\n' \
     "$missing_required" "$missing_optional" "$needs_login"
@@ -368,6 +397,7 @@ printf 'Platform: %s %s (%s) — supported release: %s, supported arch: %s.\n' \
   "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
 printf 'Profile scope: %s. Components from unapplied profiles are reported as not_in_scope.\n' \
   "$RESOLVED_PROFILES"
+printf 'Module scope: %s. Module statuses: %s.\n' "$RESOLVED_MODULES" "$MODULE_STATUSES"
 printf 'Summary: %d missing required, %d missing optional, %d require new login.\n' \
   "$missing_required" "$missing_optional" "$needs_login"
 if [[ "$update_checked" -eq 1 ]]; then

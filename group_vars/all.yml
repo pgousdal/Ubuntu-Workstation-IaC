@@ -43,6 +43,10 @@ allow_unsupported_release: false
 
 # ---------------------------------------------------------------------------
 # Profile dependency model.
+# Canonical dependency/status metadata lives in config/architecture.yml. This
+# compatibility map is retained for M0 consumers and is checked against the
+# canonical resolver by preflight/tests; new dependency logic must not be added
+# here.
 # Each profile is an ordered list of roles. The last role is the profile's own
 # logic; the preceding roles are its prerequisites. Profiles are implemented
 # explicitly so a freshly installed machine can run `make profile PROFILE=<x>`
@@ -72,6 +76,8 @@ selectable_profiles: "{{ profile_roles.keys() | list }}"
 # successful profile/workstation run so doctor/verify can scope expectations to
 # the profiles that were actually applied. User-owned, atomic, secret-free.
 profile_state_dir: "{{ workstation_home }}/.local/state/ubuntu-workstation-iac"
+workstation_state_file: "{{ profile_state_dir }}/state.yml"
+legacy_profile_state_file: "{{ profile_state_dir }}/profiles.yml"
 
 # ---------------------------------------------------------------------------
 # base

@@ -24,6 +24,10 @@ Limitations are documented in [`docs/profiles.md`](docs/profiles.md).
 
 ## Profiles
 
+A **profile is a user workflow**; a **module is a reusable capability**.
+Canonical metadata lives in `config/architecture.yml`, and plans are
+deterministic and non-mutating.
+
 Each profile automatically includes its prerequisites and always starts with the
 `identity` role (user/home resolution). Running
 `make profile PROFILE=<name>` works on a fresh machine without a prior full
@@ -33,6 +37,16 @@ applying anything:
 ```bash
 make profile-plan PROFILE=embedded
 ```
+
+M1.1 modules wrap existing M0 capabilities and install no new M1 payloads:
+
+```bash
+make module-plan MODULE=core
+make module MODULE=core
+make verify-module MODULE=core
+```
+
+See [`docs/modules.md`](docs/modules.md).
 
 ```bash
 make profile PROFILE=base

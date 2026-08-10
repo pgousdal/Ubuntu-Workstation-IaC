@@ -77,7 +77,8 @@ if ci["exists"]:
                       if l.strip().startswith("static-validation:")), "")
     ci["playbooks"] = sorted({os.path.basename(p) for p in
                               ["playbooks/workstation.yml", "playbooks/profile.yml",
-                               "playbooks/profile_plan.yml", "playbooks/verify.yml"]
+                               "playbooks/profile_plan.yml", "playbooks/module.yml",
+                               "playbooks/module_plan.yml", "playbooks/verify.yml"]
                               if p in ci_text})
 
 artifacts = []
@@ -189,7 +190,7 @@ drift = [(d['name'], d['status']) for d in f['version_drift'] if d['status'] != 
 print(f"6.  version drift               {', '.join(f'{n}={s}' for n, s in drift) if drift else 'all matching'}"
       f"{' (update availability known only when checked)' if f.get('update_checked') else ''}")
 ci = f['ci']
-print(f"7.  CI workflow                 exists={yn(ci['exists'])} name={ci.get('name','?')} job={ci.get('job','?')} playbooks={len(ci.get('playbooks', []))}/4")
+print(f"7.  CI workflow                 exists={yn(ci['exists'])} name={ci.get('name','?')} job={ci.get('job','?')} playbooks={len(ci.get('playbooks', []))}/6")
 if git_clean:
     print(f"8.  compose                     ok={comp_ok} failed={comp_failed}{' (skipped: no docker)' if comp_skipped else ''}")
 else:

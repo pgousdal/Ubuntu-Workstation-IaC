@@ -1,15 +1,8 @@
 ---
-# profile_state: record which profiles have been applied so doctor / verify can
-# scope their expectations to the profiles that are actually installed.
-#
-# The manifest is a small user-owned YAML file under the XDG state directory
-# (~/.local/state/ubuntu-workstation-iac/profiles.yml). Schema version 1:
-#
-#   version: 1
-#   profiles: [base, office, ...]     # union of every profile ever applied
+# profile_state: atomically record applied profiles/modules in state schema v2.
 #
 # Properties:
-#   - written ATOMICALLY (the copy module stages a temp file, then renames it)
+#   - written ATOMICALLY (fsync + same-directory os.replace)
 #   - user-owned (0600), never contains secrets
 #   - additive: re-running or extending a profile preserves previously applied
 #     profiles, so a later profile-scoped verify never forgets earlier installs
@@ -28,38 +21,21 @@
     mode: "0700"
   become: true
 
-- name: Read existing profile state (if any)
-  ansible.builtin.command: cat "{{ profile_state_dir }}/profiles.yml"
+- name: Merge and atomically write applied state schema v2
+  ansible.builtin.command:
+    argv: >-
+      {{ ["python3", playbook_dir + "/../scripts/workstation_arch.py", "state",
+          "--state", workstation_state_file, "--legacy", legacy_profile_state_file, "--write"]
+         + ((profile_state_targets | default([])) | map('regex_replace', '^(.*)$', '--add-profile=\\1') | list)
+         + ((module_state_targets | default([])) | map('regex_replace', '^(.*)$', '--add-module=\\1') | list) }}
   become: true
   become_user: "{{ workstation_user }}"
+  register: state_update
   changed_when: false
-  failed_when: false
-  register: profile_state_existing
 
-- name: Parse existing profile state
-  ansible.builtin.set_fact:
-    profile_state_existing_profiles: "{{ (profile_state_existing.stdout | from_yaml).get('profiles', []) | default([]) }}"
-  when: profile_state_existing.rc == 0 and (profile_state_existing.stdout | trim) | length > 0
-
-- name: Default to no existing state when the file is absent or empty
-  ansible.builtin.set_fact:
-    profile_state_existing_profiles: []
-  when: profile_state_existing.rc != 0 or (profile_state_existing.stdout | trim) | length == 0
-
-- name: Compute the expected profile closure for this run
-  ansible.builtin.set_fact:
-    profile_state_closure: >-
-      {{ (profile_state_targets | map('extract', profile_roles) | flatten | unique | list)
-         | select('in', profile_roles.keys() | list) | list | sort }}
-
-- name: Merge with previously applied profiles (preserve existing installs)
-  ansible.builtin.set_fact:
-    profile_state_merged: "{{ (profile_state_existing_profiles | default([])) | union(profile_state_closure) | sort }}"
-
-- name: Write the profile state manifest atomically
-  ansible.builtin.copy:
-    dest: "{{ profile_state_dir }}/profiles.yml"
-    content: "version: 1\nprofiles:\n{{ (profile_state_merged | to_nice_yaml) | indent(2, true) }}\n"
+- name: Ensure applied state ownership and permissions
+  ansible.builtin.file:
+    path: "{{ workstation_state_file }}"
     owner: "{{ workstation_user }}"
     group: "{{ workstation_group | default(workstation_user) }}"
     mode: "0600"

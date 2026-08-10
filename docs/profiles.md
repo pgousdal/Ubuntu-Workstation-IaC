@@ -1,11 +1,22 @@
 # Profiles and dependency model
 
+A profile is a user-facing workflow; a module is a reusable capability.
+`config/architecture.yml` is canonical, while `profile_roles` remains a checked
+M0 compatibility view.
+
+```bash
+make profile-plan PROFILE=developer
+make profile PROFILE=developer
+make verify-profile PROFILE=developer
+```
+
 `make profile PROFILE=<name>` applies one profile. Every profile is an ordered
 list of roles; the last entry is the profile's own role, the preceding entries
 are explicit prerequisites. This means profiles work on a fresh machine without
 a prior full installation.
 
-The model lives in `group_vars/all.yml` under `profile_roles`.
+The canonical model lives in `config/architecture.yml`; the table below shows
+the equivalent M0 role view retained in `group_vars/all.yml`.
 
 | Profile | Roles applied (prerequisites first) |
 | --- | --- |
@@ -54,8 +65,8 @@ Notes:
 
 ## Profile-scoped verification
 
-`roles/profile_state` records the profiles that were actually applied in a
-user-owned manifest (`~/.local/state/ubuntu-workstation-iac/profiles.yml`).
+`roles/profile_state` records applied profiles and modules in user-owned
+schema-v2 `~/.local/state/ubuntu-workstation-iac/state.yml`.
 `doctor.sh` and the `verify` role read that manifest so that a component is a
 hard requirement only when one of its owning profiles has been applied:
 
@@ -67,7 +78,7 @@ make verify-profile PROFILE=office  # scope to a single profile, e.g. office
 
 Required components from profiles that were **not** applied are reported as
 `not_in_scope` and are never fatal. A machine with no manifest falls back to the
-`base` scope.
+`base` scope. Legacy M0 `profiles.yml` is read automatically.
 
 ## Re-running a profile
 

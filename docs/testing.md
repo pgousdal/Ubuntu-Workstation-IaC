@@ -1,5 +1,17 @@
 # Testing
 
+Architecture-only checks are non-destructive:
+
+```bash
+python3 scripts/workstation_arch.py validate --json
+make profile-plan PROFILE=developer
+make module-plan MODULE=core
+make preflight
+```
+
+Preflight covers schemas, references, cycles, statuses, plans, migration, and
+playbook mappings. Planning never writes state.
+
 Four test/validation tiers are provided. The **static** tier runs anywhere; the
 **preflight** tier adds no-change runtime checks; the **integration** tier
 requires Docker and never touches the host machine; the **release-readiness**
@@ -39,7 +51,7 @@ The pytest suite covers:
   lists, `doctor.sh --profile=`, the `verify` role's `verify_scope_profiles` /
   `verify_not_in_scope` plumbing, the `profile_state` manifest role, and the
   identity fallback model (no hardcoded `/home/<user>`),
-- CI coverage (named job, all four playbooks, newline-at-EOF check, preflight),
+- CI coverage (named job, all profile/module playbooks, newline-at-EOF check, preflight),
 - newline-at-EOF for every text file,
 - policy guards (no SDR, no native DB servers, no `curl | sh`, no secrets).
 
@@ -50,7 +62,7 @@ make preflight
 ```
 
 A no-change gate to run before provisioning a machine. It checks platform
-support (Ubuntu release/arch vs policy), shell syntax, all four playbook
+support (Ubuntu release/arch vs policy), shell syntax, all profile/module playbook
 syntax checks, the pytest suite, `profile-plan` for base/developer/ai/office,
 Compose `config` (when Docker is present), and the external installer URL +
 checksum policy. It never provisions or modifies the host.
@@ -116,5 +128,5 @@ in CI. After provisioning a machine, confirm with `make verify` and
 ## CI
 
 `.github/workflows/ci.yml` runs the static tier only (shell syntax, Ansible
-syntax for all four playbooks, pytest, Compose `config`, preflight external
+syntax for all profile/module playbooks, pytest, Compose `config`, preflight external
 policy, newline-at-EOF, whitespace). It never provisions a desktop.

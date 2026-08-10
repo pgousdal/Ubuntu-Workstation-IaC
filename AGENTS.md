@@ -41,21 +41,21 @@
   user/home from the account database and refuses provisioning as root without
   an override). Never assume the home directory is `/home/<user>`; resolve it
   from `getent passwd`.
-- Verification is profile-scoped: `roles/profile_state` writes the applied
-  profiles to `~/.local/state/ubuntu-workstation-iac/profiles.yml` (atomic,
-  additive, user-owned). `doctor.sh`/`verify` treat a required component as a
-  hard requirement only when one of its owning profiles is in scope
-  (`--profile`/`verify_scope_profiles` override > manifest > `base`); otherwise
-  they report it `not_in_scope` and never fail on it. Keep tools'
-  `profiles:` tags in `tool_inventory.yml` in sync with `profile_roles`.
+- Verification is profile/module-scoped: `roles/profile_state` writes atomic,
+  additive, user-owned schema-v2 `state.yml`. Components are required only
+  when a profile/module owner is in scope; otherwise they are `not_in_scope`.
+  Keep inventory ownership synchronized with the canonical registry.
 - Packages/Flatpaks use a required-fail / optional-warn availability model via
   `roles/apt_mgmt` and `roles/flatpak_mgmt`; no silent installs. Raw
   `ansible.builtin.apt` is only allowed in `apt_mgmt` plus the documented
   exceptions (Docker official repo in `docker`, local-DEB Pinokio in `ai`).
 - Every playbook loads `group_vars/all.yml` explicitly via `vars_files`.
-- Profiles resolve dependencies via `profile_roles` in
-  `group_vars/all.yml`; keep the map in sync with role names and keep every
-  profile's first role as `identity`.
+- Profiles/modules resolve through `config/architecture.yml`; keep the M0
+  `profile_roles` view equivalent and every resolved plan identity-first.
+- Profiles are workflows and modules reusable capabilities. Keep
+  `config/architecture.yml` canonical and `profile_roles` resolver-equivalent.
+  Planned/disabled modules are never installable. Schema-v2 state migration
+  preserves legacy profiles without inferring modules.
 - Run `make check` (or at least `make check` + `make check-compose`) before
   committing; run `make integration-test` after structural changes to roles or
   playbooks. `make preflight` is the recommended no-change gate before any real

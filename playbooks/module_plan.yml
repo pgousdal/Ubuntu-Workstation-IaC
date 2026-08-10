@@ -1,0 +1,22 @@
+---
+- name: Show the resolved module plan (no changes)
+  hosts: all
+  gather_facts: false
+  vars_files:
+    - "../group_vars/all.yml"
+  tasks:
+    - name: Resolve selected module without mutation
+      ansible.builtin.command:
+        argv: [python3, "{{ playbook_dir }}/../scripts/workstation_arch.py", plan, module, "{{ selected_module }}", --json, --allow-unavailable]
+      delegate_to: localhost
+      changed_when: false
+      register: module_plan_result
+
+    - name: Print resolved module plan
+      ansible.builtin.debug:
+        msg: "{{ module_plan_result.stdout }}"
+
+    - name: Reject planned or disabled modules
+      ansible.builtin.assert:
+        that: (module_plan_result.stdout | from_json).unavailable | length == 0
+        fail_msg: "Module plan is unavailable: {{ (module_plan_result.stdout | from_json).unavailable | join(', ') }}"

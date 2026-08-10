@@ -1,14 +1,15 @@
 SHELL := /usr/bin/env bash
 INVENTORY ?= inventory/localhost.yml
 PROFILE ?= base
+MODULE ?= core
 
 COMPOSE_PROFILES := ai databases documentation testing web
 
 # Validate PROFILE against the known sets before dereferencing paths.
 VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
-.PHONY: bootstrap check check-compose apply dry-run verify verify-profile doctor doctor-json \
-        profile profile-plan compose compose-down compose-reset compose-logs \
+.PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json \
+        profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
         compose-config syntax test integration-test preflight release-readiness
 
 ## bootstrap: install minimum host dependencies (prepare only)
@@ -20,6 +21,8 @@ syntax:
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/workstation.yml
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/profile.yml
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/profile_plan.yml
+	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/module.yml
+	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/module_plan.yml
 	ansible-playbook --syntax-check -i $(INVENTORY) playbooks/verify.yml
 
 ## check-compose: validate all Compose files with docker compose config
@@ -53,6 +56,14 @@ profile:
 profile-plan:
 	ansible-playbook -i $(INVENTORY) playbooks/profile_plan.yml -e selected_profile=$(PROFILE)
 
+## module: apply one implemented module and its dependencies
+module:
+	ansible-playbook --diff -K -i $(INVENTORY) playbooks/module.yml -e selected_module=$(MODULE)
+
+## module-plan: resolve a module without changing the workstation
+module-plan:
+	ansible-playbook -i $(INVENTORY) playbooks/module_plan.yml -e selected_module=$(MODULE)
+
 ## verify: run verification role (non-zero when expected required components are missing).
 ## Scope comes from the profile state manifest (all applied profiles) unless overridden
 ## via verify-profile PROFILE=<name>.
@@ -63,6 +74,10 @@ verify:
 verify-profile:
 	ansible-playbook -K -i $(INVENTORY) playbooks/verify.yml -e '{"verify_scope_profiles":["$(PROFILE)"]}'
 
+## verify-module: scope verification to one implemented module
+verify-module:
+	ansible-playbook -K -i $(INVENTORY) playbooks/verify.yml -e '{"verify_scope_modules":["$(MODULE)"]}'
+
 ## doctor: local health-check script (non-zero when required components are missing)
 doctor:
 	./scripts/doctor.sh
@@ -70,6 +85,10 @@ doctor:
 ## doctor-json: machine-readable health check (deterministic JSON)
 doctor-json:
 	./scripts/doctor.sh --json
+
+## doctor-module: local health check scoped to one module
+doctor-module:
+	./scripts/doctor.sh --module "$(MODULE)"
 
 ## test: run pytest suite only
 test:
