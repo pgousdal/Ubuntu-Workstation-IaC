@@ -1,5 +1,7 @@
 # Security considerations
 
+M1.5 is defensive engineering only. Provisioning and health checks do presence/version/import checks: no scans, DB refresh, key creation/signing, process/device attachment, sysctl weakening, or offensive frameworks.
+
 M1.3 never stores or prints kubeconfig, cloud credentials, Terraform state, or
 Android device data. It performs no cluster calls, IaC init/apply, container
 builds, AVD creation, or default Android license acceptance.

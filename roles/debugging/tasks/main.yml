@@ -1,0 +1,33 @@
+---
+- name: Install canonically owned native debugging packages
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ debugging_packages }}"
+    pm_optional: "{{ debugging_packages_optional }}"
+
+- name: Check the isolated Python debugger environment
+  ansible.builtin.command:
+    argv: ["{{ analysis_tools.debugging.python_environment }}/bin/python", -c, "import debugpy; print(debugpy.__version__)"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: debugpy_existing
+
+- name: Create the dedicated Python debugger environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", venv, "{{ analysis_tools.debugging.python_environment }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: debugpy_existing.rc != 0
+
+- name: Install pinned Python debugger packages with uv
+  ansible.builtin.command:
+    argv: "{{ [local_bin + '/uv', 'pip', 'install', '--python', analysis_tools.debugging.python_environment + '/bin/python', 'debugpy==' + analysis_tools.debugging.debugpy_version] + (['ipdb==' + analysis_tools.debugging.ipdb_version] if analysis_tools.debugging.install_ipdb else []) }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: debugpy_existing.rc != 0

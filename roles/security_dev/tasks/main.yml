@@ -1,0 +1,36 @@
+---
+- name: Install pinned official defensive-development binaries
+  ansible.builtin.include_role:
+    name: external_binary
+  vars:
+    eb_owner: security-dev
+    eb_tool: "{{ item }}"
+    eb_update: "{{ analysis_tools['security-dev'].update }}"
+  loop: "{{ analysis_tools['security-dev'].tools }}"
+  when: item.enabled
+
+- name: Check isolated Semgrep environment
+  ansible.builtin.command:
+    argv: ["{{ analysis_tools['security-dev'].environment }}/bin/semgrep", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: semgrep_existing
+
+- name: Create isolated security development environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", venv, "{{ analysis_tools['security-dev'].environment }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: semgrep_existing.rc != 0
+
+- name: Install pinned Semgrep with uv
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", pip, install, --python, "{{ analysis_tools['security-dev'].environment }}/bin/python", "semgrep=={{ analysis_tools['security-dev'].semgrep_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: semgrep_existing.rc != 0

@@ -1,5 +1,7 @@
 # Supported platforms
 
+M1.5 required package names are audited for Ubuntu 24.04 and 26.04 amd64. Release-varying analysis packages are optional and checked by `apt_mgmt`; absence warns without silently choosing another source.
+
 M1.3 targets Ubuntu 24.04 and 26.04 amd64. Android, Kubernetes, and IaC use
 OS-independent upstream artifacts; this indicates binary portability rather
 than a vendor distro-support promise. Dev Containers also depends on Docker's

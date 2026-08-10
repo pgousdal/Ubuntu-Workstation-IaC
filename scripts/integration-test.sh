@@ -84,10 +84,15 @@ docker exec "$CONTAINER" bash -lc '
   /opt/validation/bin/python3 - <<EOF
 import sys, yaml
 d = yaml.safe_load(open("/repo/group_vars/all.yml"))
+platform = yaml.safe_load(open("/repo/config/platform.yml"))
 packages = []
 for key, values in d.items():
     if isinstance(values, list) and ("packages" in key or key.endswith("_apt_packages")):
         packages.extend(p for p in values if isinstance(p, str))
+release = next(line.split("=", 1)[1].strip().strip(chr(34)) for line in open("/etc/os-release") if line.startswith("VERSION_ID="))
+override = d["apt_package_overrides"][release]
+packages = [override["replace"].get(p, p) for p in packages if p not in override["remove"]]
+packages = [p for p in packages if p not in platform["package_audit"]["unavailable"][release]]
 print(" ".join(dict.fromkeys(packages)))
 EOF
 ' > /tmp/managed_pkgs.$$ 2>/dev/null
@@ -144,7 +149,7 @@ docker exec "$CONTAINER" bash -lc '
 '
 
 echo ">>> Module-plan for implemented modules"
-for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design; do
+for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering; do
   docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"

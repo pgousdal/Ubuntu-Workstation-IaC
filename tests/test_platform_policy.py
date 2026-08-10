@@ -32,7 +32,7 @@ def test_architecture_and_distribution_policy():
 def test_platform_metadata_and_package_fixtures_validate():
     result = policy.validate()
     assert result["supported_releases"] == ["24.04", "26.04"]
-    assert result["managed_packages"] == 117
+    assert result["managed_packages"] == 140
     assert result["components"] == ["main", "universe", "multiverse"]
 
 

@@ -1,5 +1,7 @@
 # External tools and version policy
 
+M1.5 binaries use pinned official release URLs through `external_binary`. Checksums are never fabricated: strict policy fails before download and release readiness enumerates missing official SHA-256 values.
+
 M1.3 pins upstream artifacts in `platform_cloud_tools` in
 `group_vars/all.yml`. Google command-line tools and Helm carry published
 SHA-256 values; other absent hashes warn in development and fail before

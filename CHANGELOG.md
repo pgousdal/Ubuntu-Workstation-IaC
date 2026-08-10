@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add M1.5 debugging, profiling, quality, defensive security-development, and reverse-engineering modules with scoped verification, isolated environments, and safe fixtures.
+
 - Implement M1.3 Android command-line, Kubernetes client, OpenTofu-first IaC,
   and Dev Container modules with module-scoped verification and safety gates.
 - Expose the existing Docker role as reusable `docker-runtime` while preserving

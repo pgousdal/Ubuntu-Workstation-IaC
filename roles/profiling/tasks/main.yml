@@ -1,0 +1,18 @@
+---
+- name: Install profiling packages without changing kernel policy
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ profiling_packages }}"
+    pm_optional: "{{ profiling_packages_optional }}"
+
+- name: Read perf restriction without modifying it
+  ansible.builtin.command:
+    argv: [cat, /proc/sys/kernel/perf_event_paranoid]
+  changed_when: false
+  failed_when: false
+  register: perf_event_policy
+
+- name: Report perf restriction
+  ansible.builtin.debug:
+    msg: "perf_event_paranoid: {{ perf_event_policy.stdout | default('unreadable') }}; this role never changes sysctl policy"

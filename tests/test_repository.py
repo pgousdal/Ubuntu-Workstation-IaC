@@ -585,6 +585,12 @@ def test_versioned_routes_are_pinned_and_match():
             expected[tool["command"]] = tool["version"]
     expected["devcontainer"] = data["platform_cloud_tools"]["devcontainers"]["version"]
     expected["scikit-rf"] = data["engineering_tools"]["rf-design"]["scikit_rf_version"]
+    expected["debugpy"] = data["analysis_tools"]["debugging"]["debugpy_version"]
+    expected["markdownlint"] = data["analysis_tools"]["quality"]["markdownlint_version"]
+    expected["semgrep"] = data["analysis_tools"]["security-dev"]["semgrep_version"]
+    for owner in ("quality", "security-dev"):
+        for tool in data["analysis_tools"][owner]["tools"]:
+            expected[tool["command"]] = tool["version"]
     for t in tool_inventory_data()["tools"]:
         if "expected_version" in t:
             assert t["name"] in expected, f"versioned tool {t['name']} has no pin in group_vars"

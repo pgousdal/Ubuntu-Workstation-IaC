@@ -2088,6 +2088,11 @@ SDR payload or hardware programming is performed.
 
 ### M1.5 — Debugging and analysis
 
+Status: implemented with canonical debugger ownership, non-invasive profiling,
+quality tooling, defensive security-development tools, and an open analysis
+layer. Isolated Python payloads use uv; heavyweight GUI, specialized
+instrumentation, and proprietary tools remain disabled or optional.
+
 - debugging
 - profiling
 - quality

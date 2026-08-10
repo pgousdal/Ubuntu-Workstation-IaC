@@ -1,5 +1,8 @@
 # Release checklist
 
+- Validate all five M1.5 plans, scoped inventory, 24.04/26.04 audit, fixtures, environment separation, strict checksum blockers, and disabled proprietary/offensive defaults.
+- Do not require unrestricted perf, vulnerability databases, process attachment, binary execution, or GUI launch.
+
 - Confirm all M1.3 plans and tool owners match the canonical registry.
 - Confirm license-sensitive and mutation-capable options remain off by default.
 - Treat absent artifact hashes as strict-release blockers; never invent them.

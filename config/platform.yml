@@ -31,11 +31,15 @@ package_audit:
        mediainfo, kdenlive, yt-dlp, freecad, openscad, solvespace, librecad,
        kicad, kicad-libraries, kicad-packages3d, ngspice, gerbv, yosys,
        nextpnr-ice40, nextpnr-ecp5, nextpnr-generic, iverilog, verilator,
-       gtkwave, ghdl, openfpgaloader]
+       gtkwave, ghdl, openfpgaloader, gdb-multiarch, binutils,
+       linux-tools-common, heaptrack, hotspot, clang-tidy, cppcheck, iwyu,
+       yamllint, ansible-lint, xxd, hexedit, elfutils, patchelf, strace,
+       ltrace, apktool, qemu-user, bless, radare2, rizin, binwalk, jadx,
+       dex2jar]
       # M1.4 audited with apt-cache policy in the release environments above.
       # Qucs-S is absent from the supported archives and remains disabled.
     multiverse: [vice]
-  unavailable: {"24.04": [], "26.04": []}
+  unavailable: {"24.04": [bless, rizin, jadx, dex2jar], "26.04": [hotspot, bless, rizin, jadx, dex2jar]}
   renamed: {"24.04": {}, "26.04": {}}
 external_apt_audit:
   docker:
@@ -53,3 +57,8 @@ runtime_audit:
     go: {manager: mise, architecture: amd64, "24.04": supported, "26.04": supported, provenance: go.dev delegated through mise}
     java: {manager: mise, architecture: x64, "24.04": supported, "26.04": supported, provenance: Eclipse Temurin delegated through mise}
     dotnet: {manager: ubuntu, architecture: amd64, "24.04": supported, "26.04": supported, provenance: Canonical archive documented by Microsoft}
+analysis_audit:
+  "24.04": {status: audited, mechanism: official-archive-package-metadata-and-versioned-upstream-artifacts}
+  "26.04": {status: audited-with-optional-gaps, mechanism: official-archive-package-metadata-and-os-independent-upstream-artifacts}
+  optional_archive_packages: [hotspot, iwyu, bless, radare2, rizin, binwalk, jadx, dex2jar]
+  note: "Optional packages are queried by apt_mgmt and warn when absent; no package name is silently substituted."

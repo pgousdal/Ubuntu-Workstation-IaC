@@ -1,0 +1,35 @@
+---
+- name: Install archive quality tools
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ quality_packages }}"
+    pm_optional: "{{ quality_packages_optional }}"
+
+- name: Install pinned upstream quality binaries
+  ansible.builtin.include_role:
+    name: external_binary
+  vars:
+    eb_owner: quality
+    eb_tool: "{{ item }}"
+    eb_update: "{{ analysis_tools.quality.update | default(false) }}"
+  loop: "{{ analysis_tools.quality.tools }}"
+  when: item.enabled
+
+- name: Check markdownlint CLI
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/markdownlint-cli2", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", PATH: "{{ local_bin }}:{{ workstation_home }}/.local/share/mise/shims:/usr/bin:/bin"}
+  changed_when: false
+  failed_when: false
+  register: markdownlint_existing
+
+- name: Install pinned markdownlint through the user-owned Node runtime
+  ansible.builtin.command:
+    argv: ["{{ workstation_home }}/.local/share/mise/shims/npm", install, --global, "--prefix={{ workstation_home }}/.local", "{{ analysis_tools.quality.markdownlint_package }}@{{ analysis_tools.quality.markdownlint_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}", PATH: "{{ workstation_home }}/.local/share/mise/shims:/usr/bin:/bin"}
+  when: markdownlint_existing.rc != 0 or analysis_tools.quality.markdownlint_update

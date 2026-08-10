@@ -23,7 +23,7 @@
 - name: Decide whether {{ eb_tool.name }} needs reconciliation
   ansible.builtin.set_fact:
     eb_install_needed: >-
-      {{ eb_existing.rc != 0 or platform_cloud_tools[eb_owner].update or
+      {{ eb_existing.rc != 0 or (eb_update | default(false) | bool) or
          (external_tool_version_mode in ['pinned', 'upgrade'] and
           eb_tool.version not in (eb_existing.stdout | default(''))) }}
 

@@ -6,7 +6,7 @@ identity_role: identity
 # implemented modules; roles contain only profile-specific M0 implementation.
 profiles:
   base: {status: implemented, profiles: [], modules: [core], roles: []}
-  developer: {status: implemented, profiles: [base], modules: [toolchains], roles: [developer]}
+  developer: {status: implemented, profiles: [base], modules: [toolchains, debugging], roles: [developer]}
   ai: {status: implemented, profiles: [base], modules: [toolchains], roles: [ai]}
   gamedev: {status: implemented, profiles: [base], modules: [], roles: [gamedev]}
   graphics: {status: implemented, profiles: [base], modules: [], roles: [graphics]}
@@ -105,6 +105,31 @@ modules:
     modules: [electronics, toolchains]
     roles: [rf_design]
     description: Isolated scikit-rf analysis environment over electronics simulation
+  debugging:
+    status: implemented
+    modules: [toolchains]
+    roles: [debugging]
+    description: Native debugging and sanitizer capability with language debugger reuse
+  profiling:
+    status: implemented
+    modules: [debugging]
+    roles: [profiling]
+    description: Non-invasive performance and memory profiling tools
+  quality:
+    status: implemented
+    modules: [toolchains]
+    roles: [quality]
+    description: Repository and native static-analysis tooling
+  security-dev:
+    status: implemented
+    modules: [toolchains]
+    roles: [security_dev]
+    description: Defensive secret, dependency, SBOM, container, and code analysis
+  reverse-engineering:
+    status: implemented
+    modules: [debugging, java]
+    roles: [reverse_engineering]
+    description: Open binary, firmware, ELF, and Android analysis tooling
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

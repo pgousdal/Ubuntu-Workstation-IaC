@@ -109,6 +109,43 @@ tools:
   - {name: nextpnr-generic, category: optional, command: "nextpnr-generic --version", modules: [fpga]}
   - {name: openFPGALoader, category: optional, command: "openFPGALoader --version", modules: [fpga]}
   - {name: scikit-rf, category: required, command: "$HOME/.local/share/ubuntu-workstation-iac/rf-design/bin/python -c 'import skrf; print(skrf.__version__)'", expected_version: "1.8.0", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/rf-design/bin/python"], modules: [rf-design]}
+  - {name: gdb, category: required, command: "gdb --version", modules: [debugging]}
+  - {name: lldb, category: required, command: "lldb --version", modules: [debugging]}
+  - {name: gdb-multiarch, category: required, command: "gdb-multiarch --version", modules: [debugging]}
+  - {name: valgrind, category: required, command: "valgrind --version", modules: [debugging]}
+  - {name: debugpy, category: required, command: "$HOME/.local/share/ubuntu-workstation-iac/debugging/bin/python -c 'import debugpy; print(debugpy.__version__)'", expected_version: "1.8.16", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/debugging/bin/python"], modules: [debugging]}
+  - {name: perf, category: required, command: "perf --version", modules: [profiling]}
+  - {name: perf-policy, category: optional, command: "test -r /proc/sys/kernel/perf_event_paranoid", modules: [profiling]}
+  - {name: heaptrack, category: required, command: "heaptrack --version", modules: [profiling]}
+  - {name: hotspot, category: optional, command: "hotspot --version", modules: [profiling]}
+  - {name: callgrind, category: required, command: "valgrind --tool=callgrind --help >/dev/null", modules: [profiling]}
+  - {name: massif, category: required, command: "valgrind --tool=massif --help >/dev/null", modules: [profiling]}
+  - {name: clang-tidy, category: required, command: "clang-tidy --version", modules: [quality]}
+  - {name: cppcheck, category: required, command: "cppcheck --version", modules: [quality]}
+  - {name: iwyu, category: optional, command: "include-what-you-use --version", modules: [quality]}
+  - {name: yamllint, category: required, command: "yamllint --version", modules: [quality]}
+  - {name: ansible-lint, category: required, command: "ansible-lint --version", modules: [quality]}
+  - {name: actionlint, category: required, command: "actionlint --version", expected_version: "1.7.7", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/actionlint"], modules: [quality]}
+  - {name: hadolint, category: required, command: "hadolint --version", expected_version: "2.12.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/hadolint"], modules: [quality]}
+  - {name: markdownlint, category: required, command: "markdownlint-cli2 --version", expected_version: "0.45.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/markdownlint-cli2"], modules: [quality]}
+  - {name: gitleaks, category: required, command: "gitleaks version", expected_version: "8.28.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/gitleaks"], modules: [security-dev]}
+  - {name: trivy, category: required, command: "trivy --version", expected_version: "0.65.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/trivy"], modules: [security-dev]}
+  - {name: semgrep, category: required, command: "$HOME/.local/share/ubuntu-workstation-iac/security-dev/bin/semgrep --version", expected_version: "1.136.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/security-dev/bin/semgrep"], modules: [security-dev]}
+  - {name: syft, category: required, command: "syft version", expected_version: "1.31.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/syft"], modules: [security-dev]}
+  - {name: grype, category: required, command: "grype version", expected_version: "0.99.1", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/grype"], modules: [security-dev]}
+  - {name: cosign, category: required, command: "cosign version", expected_version: "2.6.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/cosign"], modules: [security-dev]}
+  - {name: binwalk, category: optional, command: "binwalk --help", modules: [reverse-engineering]}
+  - {name: radare2, category: optional, command: "radare2 -v", modules: [reverse-engineering]}
+  - {name: rizin, category: optional, command: "rizin -v", modules: [reverse-engineering]}
+  - {name: patchelf, category: required, command: "patchelf --version", modules: [reverse-engineering]}
+  - {name: strace, category: required, command: "strace --version", modules: [reverse-engineering]}
+  - {name: ltrace, category: required, command: "ltrace --version", modules: [reverse-engineering]}
+  - {name: apktool, category: required, command: "apktool --version", modules: [reverse-engineering]}
+  - {name: jadx, category: optional, command: "jadx --version", modules: [reverse-engineering]}
+  - {name: capstone-keystone-unicorn, category: required, command: "$HOME/.local/share/ubuntu-workstation-iac/reverse-engineering/bin/python -c 'import capstone,keystone,unicorn'", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/reverse-engineering/bin/python"], modules: [reverse-engineering]}
+  - {name: ghidra, category: optional, command: "command -v ghidraRun", modules: [reverse-engineering]}
+  - {name: cutter, category: optional, command: "command -v cutter", modules: [reverse-engineering]}
+  - {name: imhex, category: optional, command: "command -v imhex", modules: [reverse-engineering]}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
   - {name: clang, category: required, command: "clang --version", profiles: [developer]}
   - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}

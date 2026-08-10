@@ -75,6 +75,9 @@ cs_tools.append(("android-commandline-tools", gv["platform_cloud_tools"]["androi
 for owner in ("kubernetes", "iac"):
     cs_tools.extend((tool["name"], tool.get("checksum", "")) for tool in
                     gv["platform_cloud_tools"][owner]["tools"] if tool.get("enabled"))
+for owner in ("quality", "security-dev"):
+    cs_tools.extend((tool["name"], tool.get("checksum", "")) for tool in
+                    gv["analysis_tools"][owner]["tools"] if tool.get("enabled"))
 strict = cs_required or checksum_policy == "strict-fail"
 cs_missing = [name for name, cs in cs_tools if not cs]
 rust_checksum = gv["language_runtimes"]["rust"].get("installer_checksum", "")
@@ -123,11 +126,20 @@ if not os.path.exists(os.path.expanduser("~/.codex/auth.json")):
 release_ready = True
 blockers = []
 support_matrix = {}
+required_archive_packages = set()
+for key, values in gv.items():
+    if isinstance(values, list) and "packages" in key and "optional" not in key:
+        required_archive_packages.update(p for p in values if isinstance(p, str))
+for cfg in gv.get("analysis_tools", {}).values():
+    required_archive_packages.update(cfg.get("packages", {}).get("required", []))
 for release in gv.get("supported_releases", []):
-    package_ok = release in platform_audit.get("platforms", {}) and not platform_audit["package_audit"]["unavailable"].get(release, [])
+    unavailable = platform_audit["package_audit"]["unavailable"].get(release, [])
+    required_gaps = sorted(set(unavailable) & required_archive_packages)
+    package_ok = release in platform_audit.get("platforms", {}) and not required_gaps
     docker_ok = platform_audit.get("external_apt_audit", {}).get("docker", {}).get(release, {}).get("status") == "supported"
     support_matrix[release] = {"packages_validated": package_ok, "external_repositories_validated": docker_ok,
-                               "optional_gaps": ["LDtk is optional and unavailable on Flathub"]}
+                               "required_gaps": required_gaps,
+                               "optional_gaps": sorted(unavailable) + ["LDtk is optional and unavailable on Flathub"]}
     if not package_ok or not docker_ok:
         release_ready = False; blockers.append(f"Ubuntu {release} support audit incomplete")
 if summ.get("missing_required", 0) > 0:
@@ -157,6 +169,12 @@ print(json.dumps({
         }[name],
         "strict_blocker": False,
     } for name, cfg in sorted(gv["engineering_tools"].items())},
+    "analysis_modules": {name: {
+        "platforms": cfg["platforms"], "provenance": cfg["provenance"],
+        "metadata_complete": bool(cfg.get("platforms") and cfg.get("provenance")),
+        "fixtures_present": os.path.isdir(os.path.join(root, "examples", {"security-dev": "security", "reverse-engineering": "reverse-engineering"}.get(name, name))),
+        "strict_blockers": [tool["name"] for tool in cfg.get("tools", []) if tool.get("enabled") and tool.get("required") and not tool.get("checksum")],
+    } for name, cfg in sorted(gv["analysis_tools"].items())},
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -262,6 +280,9 @@ print("14. M1.3 modules                " + ", ".join(
 print("15. M1.4 engineering modules   " + ", ".join(
       f"{name}: source={cfg['provenance']}, fixtures={yn(cfg['fixtures_present'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
       for name, cfg in sorted(f["engineering_modules"].items())))
+print("16. M1.5 analysis modules      " + ", ".join(
+      f"{name}: source={cfg['provenance']}, fixtures={yn(cfg['fixtures_present'])}, strict-blockers={len(cfg['strict_blockers'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
+      for name, cfg in sorted(f["analysis_modules"].items())))
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

@@ -1,0 +1,37 @@
+---
+- name: Install open binary and Android analysis packages
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ reverse_engineering_packages }}"
+    pm_optional: "{{ reverse_engineering_packages_optional }}"
+
+- name: Check isolated binary-analysis Python environment
+  ansible.builtin.command:
+    argv: ["{{ analysis_tools['reverse-engineering'].environment }}/bin/python", -c, "import capstone, keystone, unicorn; print(capstone.__version__)" ]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: re_python_existing
+
+- name: Create isolated reverse-engineering environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", venv, "{{ analysis_tools['reverse-engineering'].environment }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: re_python_existing.rc != 0
+
+- name: Install pinned analysis libraries with uv
+  ansible.builtin.command:
+    argv: "{{ [local_bin + '/uv', 'pip', 'install', '--python', analysis_tools['reverse-engineering'].environment + '/bin/python'] + analysis_tools['reverse-engineering'].python_packages }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: re_python_existing.rc != 0 or analysis_tools['reverse-engineering'].update
+
+- name: Report intentionally disabled heavyweight and proprietary tools
+  ansible.builtin.debug:
+    msg: "Ghidra, Cutter, ImHex, Frida, angr, Binary Ninja, and IDA Free remain disabled by default; no GUI, process, device, or user binary is opened."

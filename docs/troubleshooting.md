@@ -1,5 +1,7 @@
 # Troubleshooting
 
+If `perf` is unavailable, inspect `/proc/sys/kernel/perf_event_paranoid` and the kernel-matched Ubuntu tools package; provisioning never changes the setting. Optional RE packages may warn when absent. Strict checksum failures require an official SHA-256 value, never a guess.
+
 Start a new shell after applying Android or Dev Containers so managed PATH
 blocks are active. Android SDK components remain pending until explicit license
 opt-in. Kubernetes authentication and Docker group login state remain user

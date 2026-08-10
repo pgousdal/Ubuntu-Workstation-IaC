@@ -1,5 +1,7 @@
 # Architecture
 
+M1.5 graph: `debugging -> toolchains`, `profiling -> debugging`, `quality -> toolchains`, `security-dev -> toolchains`, and `reverse-engineering -> debugging + java`. Plans remain deterministic and identity-first; reverse engineering does not depend on security development.
+
 M1.3 implements `android -> java`, `kubernetes -> core`, `iac -> core`, and
 `devcontainers -> docker-runtime + mise-runtime`. `docker-runtime -> core` owns
 the existing Docker role; the `docker` profile composes it, preserving its M0

@@ -8,7 +8,7 @@ COMPOSE_PROFILES := ai databases documentation testing web
 # Validate PROFILE against the known sets before dereferencing paths.
 VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
-.PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json \
+.PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
         compose-config syntax test integration-test preflight release-readiness
 
@@ -93,6 +93,18 @@ doctor-module:
 ## test: run pytest suite only
 test:
 	pytest -q
+
+## quality: broader, non-mutating repository checks when optional CLIs are installed
+quality lint:
+	@command -v shellcheck >/dev/null && shellcheck scripts/*.sh || true
+	@command -v yamllint >/dev/null && yamllint config group_vars playbooks roles scripts/tool_inventory.yml || true
+	@command -v actionlint >/dev/null && actionlint || true
+	@command -v markdownlint-cli2 >/dev/null && markdownlint-cli2 "**/*.md" || true
+
+## security-check: explicit local repository secret scan; never runs during provisioning
+security-check:
+	@command -v gitleaks >/dev/null || { echo "gitleaks is not installed" >&2; exit 2; }
+	gitleaks detect --no-banner --no-git --source .
 
 ## integration-test: safe containerized integration checks (no host changes)
 integration-test:

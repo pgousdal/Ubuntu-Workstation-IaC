@@ -1,5 +1,7 @@
 # Modules
 
+M1.5 implements `debugging`, `profiling`, `quality`, `security-dev`, and `reverse-engineering`. Required in-scope tools fail verification; optional archive/GUI/proprietary gaps warn or remain disabled.
+
 Implemented M1.3 modules are `android`, `kubernetes`, `iac`, and
 `devcontainers`; `docker-runtime` is their narrow reusable Docker prerequisite.
 Use `make module-plan MODULE=<name>`, `make module MODULE=<name>`, and

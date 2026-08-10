@@ -31,8 +31,8 @@ def test_valid_resolution_is_deterministic_and_identity_first():
     first = resolve(registry(), "profile", "developer")
     second = resolve(registry(), "profile", "developer")
     assert first == second
-    assert first["roles"] == ["identity", "base", "mise_runtime", "toolchains", "developer"]
-    assert first["modules"] == ["core", "mise-runtime", "toolchains"]
+    assert first["roles"] == ["identity", "base", "mise_runtime", "toolchains", "debugging", "developer"]
+    assert first["modules"] == ["core", "mise-runtime", "toolchains", "debugging"]
 
 
 def test_duplicate_dependencies_collapse():

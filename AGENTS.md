@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- M1.5 analysis modules never attach to processes/devices, weaken perf policy, scan arbitrary inputs, refresh vulnerability databases, sign, or install proprietary/offensive tooling. Their Python environments remain isolated.
+
 - Keep provisioning idempotent; re-running a profile must be a no-op.
 - Never modify Ubuntu's system Python.
 - Never use root-level global npm installs; all Node tooling goes to the

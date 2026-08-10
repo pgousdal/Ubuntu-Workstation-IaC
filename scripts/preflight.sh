@@ -251,5 +251,25 @@ PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "mise runtime architecture" ; else fail "mise runtime architecture"; fi
 
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/../roles" <<'PY'
+import pathlib, sys, yaml
+gv = yaml.safe_load(open(sys.argv[1])); arch = yaml.safe_load(open(sys.argv[2])); roles = pathlib.Path(sys.argv[3])
+mods = ("debugging", "profiling", "quality", "security-dev", "reverse-engineering")
+assert all(arch["modules"][m]["status"] == "implemented" for m in mods)
+assert arch["modules"]["profiling"]["modules"] == ["debugging"]
+assert "security-dev" not in arch["modules"]["reverse-engineering"]["modules"]
+assert gv["analysis_tools"]["security-dev"]["environment"] != gv["analysis_tools"]["reverse-engineering"]["environment"]
+assert gv["analysis_tools"]["reverse-engineering"]["proprietary_tools"] == {"binary_ninja": False, "ida_free": False}
+text = "\n".join(p.read_text().lower() for p in roles.glob("*/tasks/*.yml"))
+for forbidden in ("sysctl -w", "gitleaks detect", "trivy image", "grype db update", "cosign sign", "cosign generate-key-pair", "metasploit", "hashcat"):
+    assert forbidden not in text
+for owner in ("quality", "security-dev"):
+    for tool in gv["analysis_tools"][owner]["tools"]:
+        assert tool["url"].startswith("https://github.com/") and "latest" not in tool["url"].lower()
+print("   OK: M1.5 dependency, isolation, source, proprietary, and defensive-security policy")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "M1.5 analysis policy" ; else fail "M1.5 analysis policy"; fi
+
 printf '\nPreflight complete: %d failure(s).\n' "$failures"
 [[ "$failures" -eq 0 ]]
