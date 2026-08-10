@@ -100,7 +100,7 @@ Applications not available through an official channel are handled explicitly:
   [`docs/content-creator.md`](content-creator.md). WebSocket, Browser Source and
   Virtual Camera are bundled by OBS Studio ≥ 28.
 - **arduino-cli** and serial udev rules are opt-in (`docs/embedded.md`).
-- Only Ubuntu 24.04 (amd64) is supported by default. Other releases or
+- Ubuntu 24.04 and 26.04 (amd64) are supported. Other releases or
   architectures **fail** unless `allow_unsupported_release` /
   `allow_unsupported_arch` is set explicitly (`docs/architecture.md`).
 - **Aseprite** is commercial and license-sensitive: it stays disabled by default

@@ -29,6 +29,21 @@
     msg: "ALLOWING UNSUPPORTED RELEASE Ubuntu {{ ansible_facts.distribution_version }} (allow_unsupported_release: true). Provisioning is best-effort and unvalidated upstream; package names and versions may differ."
   when: allow_unsupported_release
 
+- name: Install the official Ubuntu repository-component helper
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: [software-properties-common]
+    pm_optional: []
+
+- name: Enable required official Ubuntu archive components
+  ansible.builtin.command:
+    argv: [add-apt-repository, --yes, "{{ item }}"]
+  become: true
+  loop: "{{ required_ubuntu_components | reject('equalto', 'main') | list }}"
+  changed_when: false
+  when: ansible_facts.distribution == 'Ubuntu'
+
 - name: Update APT cache
   ansible.builtin.apt:
     update_cache: true

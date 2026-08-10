@@ -6,6 +6,13 @@
     fail_msg: "The Docker official repository (download.docker.com) publishes amd64 packages for this source line; detected {{ ansible_facts.architecture }}."
   when: not allow_unsupported_arch
 
+- name: Assert Docker publishes a declared channel for this Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution_version in external_apt_repositories.docker.releases
+      - ansible_facts.architecture in external_apt_repositories.docker.architectures
+    fail_msg: "Docker CE has no validated repository declaration for Ubuntu {{ ansible_facts.distribution_version }} / {{ ansible_facts.architecture }}. Do not substitute an older Ubuntu codename."
+
 - name: Create Docker keyring
   ansible.builtin.file:
     path: /etc/apt/keyrings
@@ -15,14 +22,14 @@
 
 - name: Install Docker key
   ansible.builtin.get_url:
-    url: https://download.docker.com/linux/ubuntu/gpg
+    url: "{{ external_apt_repositories.docker.key_url }}"
     dest: /etc/apt/keyrings/docker.asc
     mode: "0644"
   become: true
 
 - name: Add Docker repository
   ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu {{ ansible_facts.distribution_release }} stable"
+    repo: "deb [arch={{ external_apt_repositories.docker.architectures[ansible_facts.architecture] }} signed-by=/etc/apt/keyrings/docker.asc] {{ external_apt_repositories.docker.url }} {{ external_apt_repositories.docker.releases[ansible_facts.distribution_version] }} stable"
     filename: docker
     state: present
   become: true

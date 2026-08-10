@@ -96,7 +96,10 @@ test:
 
 ## integration-test: safe containerized integration checks (no host changes)
 integration-test:
-	./scripts/integration-test.sh
+	@set -e; for release in 24.04 26.04; do \
+	  echo "== Ubuntu $$release integration fixture"; \
+	  UBUNTU_RELEASE=$$release ./scripts/integration-test.sh; \
+	done
 
 ## preflight: no-change validation before provisioning (platform, syntax, pytest,
 ## profile-plan, compose, external URL/checksum policy). Never modifies the host.

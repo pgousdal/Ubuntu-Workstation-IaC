@@ -28,11 +28,15 @@ Each package role calls:
 
 `apt_mgmt`:
 
-1. checks availability of every `pm_required` package (`apt-cache show`),
-2. fails when a required package is unavailable,
-3. installs required packages (`state: present`),
-4. checks and installs available optional packages,
-5. warns about unavailable optional packages.
+1. resolves the explicit release override in `apt_package_overrides`,
+2. checks availability of every effective required package (`apt-cache show`),
+3. fails when a required package is unavailable,
+4. installs required packages (`state: present`),
+5. checks/installs optional packages and warns when unavailable.
+
+`config/platform.yml` records the 24.04/26.04 archive audit. All managed names
+are available on both, so both release overrides are empty. `main`, `universe`,
+and `multiverse` are required; only VICE uses multiverse.
 
 ## Adding a package
 
@@ -51,7 +55,7 @@ from an official release (see `docs/external-tools.md`).
 
 The `office` profile installs LibreOffice from Ubuntu's **official archive**
 only — no PPA, no `get_url` installer. All of the following were verified
-resolvable on Ubuntu 24.04 (amd64) in the integration test:
+resolvable on Ubuntu 24.04 and 26.04 (amd64) in the integration tests:
 
 - **required** (`office_packages`): `libreoffice` (metapackage pulling
   Writer/Calc/Impress/Draw/Math/Base + `python3-uno`), `libreoffice-gtk3` +

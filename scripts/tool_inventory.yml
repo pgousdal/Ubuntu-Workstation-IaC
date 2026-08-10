@@ -28,8 +28,9 @@
 # detected platform is outside these sets.
 platform:
   supported_distributions: [Ubuntu]
-  supported_releases: ["24.04"]
+  supported_releases: ["24.04", "26.04"]
   supported_architectures: ["x86_64"]
+  release_package_overrides: {"24.04": false, "26.04": false}
 
 node_install_base: "$HOME/.local/share/mise/installs/node/22.23.2"
 tools:

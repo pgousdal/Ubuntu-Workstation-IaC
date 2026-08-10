@@ -30,12 +30,12 @@ the compatibility `profile_roles` view.
 
 | Path | Purpose |
 | --- | --- |
-| `playbooks/` | Entry points: `workstation.yml` (union of all roles), `profile.yml` (one profile), `profile_plan.yml` (resolution only), `verify.yml` (health check) |
+| `playbooks/` | Entry points for workstation, profile/module apply and planning, and verification |
 | `roles/identity/` | Resolves the workstation user + home from the account database |
 | `roles/base/` | Platform guards, apt foundation, git-lfs, Flathub remote |
 | `roles/apt_mgmt/` | Shared package-availability mechanism (required fail / optional warn) |
 | `roles/flatpak_mgmt/` | Shared typed-Flatpak availability mechanism |
-| `roles/profile_state/` | Records applied profiles for profile-scoped verification |
+| `roles/profile_state/` | Records applied profiles/modules for scoped verification |
 | `roles/*/` | Feature roles (developer, ai, gamedev, embedded, office, ...) |
 | `group_vars/all.yml` | Single source of truth for variables, profiles, pinned versions |
 | `scripts/` | `bootstrap.sh`, `doctor.sh`, `integration-test.sh`, and `tool_inventory.yml` |
@@ -52,7 +52,7 @@ the compatibility `profile_roles` view.
   role plan without applying anything. Use with `make profile-plan PROFILE=x`.
 - **verify.yml** — runs the shared tool inventory from `scripts/tool_inventory.yml`
   as the workstation user; non-zero when any required component is missing.
-- **profile_state** (role, invoked at the end of `profile.yml` and
+- **profile_state** (role, invoked at the end of `profile.yml`, `module.yml`, and
   `workstation.yml`) — writes user-owned atomic schema-v2 `state.yml`, recording
   profiles and modules additively. Doctor and verify fall back to legacy
   `profiles.yml` when v2 is absent.
@@ -60,12 +60,12 @@ the compatibility `profile_roles` view.
 All playbooks load `group_vars/all.yml` explicitly via `vars_files` so variables
 resolve independently of working-directory discovery.
 
-## Profile-scoped verification
+## Profile/module-scoped verification
 
 `verify` and `doctor` classify a required component as:
 
-- a hard requirement only when one of its owning profiles is in scope
-  (explicit `verify_scope_profiles`/`--profile`, else the manifest, else
+- a hard requirement only when one of its owning profiles/modules is in scope
+  (explicit profile/module scope, else the manifest, else
   `base`), and
 - `not_in_scope` (never fatal) when its owning profiles have not been applied.
 
@@ -109,11 +109,11 @@ reconciled (`present` default: report drift, never action it).
 
 ## Platform policy
 
-Only Ubuntu 24.04 (amd64) is supported by default. `roles/base` hard-fails when
+Ubuntu 24.04 and 26.04 (amd64) are supported. `roles/base` hard-fails when
 the detected distribution/release/architecture is outside `supported_*` unless
 `allow_unsupported_release` / `allow_unsupported_arch` is explicitly set, in
 which case a prominent warning is printed. doctor/verify report platform status
-best-effort (never fatal there).
+with deterministic classifications. See `docs/platforms.md`.
 
 ## Compose
 

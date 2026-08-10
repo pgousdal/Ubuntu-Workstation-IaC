@@ -9,13 +9,31 @@
 # release produces an actionable error instead of a silent skip or a generic
 # apt failure. Used by `base` and every package-installing role.
 
+- name: Require an audited package map for this Ubuntu release
+  ansible.builtin.assert:
+    that: ansible_facts.distribution_version in apt_package_overrides
+    fail_msg: "No audited APT package map exists for Ubuntu {{ ansible_facts.distribution_version }}; refusing to inherit another release's package assumptions."
+
+- name: Resolve release-specific package overrides
+  ansible.builtin.set_fact:
+    pm_release_override: "{{ apt_package_overrides[ansible_facts.distribution_version] }}"
+
+- name: Resolve effective package lists
+  ansible.builtin.set_fact:
+    pm_effective_required: >-
+      {{ ((pm_required | reject('in', pm_release_override.remove + (pm_release_override.replace.keys() | list)) | list)
+          + (pm_required | select('in', pm_release_override.replace.keys() | list) | map('extract', pm_release_override.replace) | list)) | unique | list }}
+    pm_effective_optional: >-
+      {{ ((pm_optional | reject('in', pm_release_override.remove + (pm_release_override.replace.keys() | list)) | list)
+          + (pm_optional | select('in', pm_release_override.replace.keys() | list) | map('extract', pm_release_override.replace) | list)) | unique | list }}
+
 - name: Check availability of required apt packages
   ansible.builtin.command:
     argv: [apt-cache, show, "{{ item }}"]
   become: true
   changed_when: false
   failed_when: false
-  loop: "{{ pm_required }}"
+  loop: "{{ pm_effective_required }}"
   register: pm_required_checks
 
 - name: Fail when a required apt package is unavailable
@@ -26,7 +44,7 @@
 
 - name: Install required apt packages
   ansible.builtin.apt:
-    name: "{{ pm_required }}"
+    name: "{{ pm_effective_required }}"
     state: present
     update_cache: true
     cache_valid_time: 3600
@@ -38,19 +56,19 @@
   become: true
   changed_when: false
   failed_when: false
-  loop: "{{ pm_optional }}"
+  loop: "{{ pm_effective_optional }}"
   register: pm_optional_checks
-  when: pm_optional | length > 0
+  when: pm_effective_optional | length > 0
 
 - name: Install available optional apt packages
   ansible.builtin.apt:
     name: "{{ pm_optional_checks.results | selectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
     state: present
   become: true
-  when: pm_optional | length > 0
+  when: pm_effective_optional | length > 0
 
 - name: Warn about unavailable optional apt packages
   ansible.builtin.debug:
     msg: "Optional package '{{ item.item }}' is not available in the Ubuntu archive for release '{{ ansible_facts.distribution_release }}'. Skipping (optional)."
   loop: "{{ pm_optional_checks.results }}"
-  when: pm_optional | length > 0 and item.rc != 0
+  when: pm_effective_optional | length > 0 and item.rc != 0

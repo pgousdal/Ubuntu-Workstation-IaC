@@ -10,10 +10,10 @@
     name: workstation_architecture
 
 # ---------------------------------------------------------------------------
-# Profile-scoped verification: a tool/app is a hard requirement only when one of
-# its owning profiles has been applied. Scope resolution priority:
-#   verify_scope_profiles (explicit, e.g. `make verify-profile PROFILE=office`)
-#   > the profile state manifest written by roles/profile_state
+# Profile/module-scoped verification: a tool/app is a hard requirement when one
+# of its owners is in scope. Scope resolution priority:
+#   explicit verify_scope_profiles / verify_scope_modules
+#   > the schema-v2 state manifest written by roles/profile_state
 #   > base (a machine with no manifest still validates its base requirements).
 # ---------------------------------------------------------------------------
 - name: Read applied state v2 or its legacy M0 fallback
@@ -143,9 +143,23 @@
          and (verify_release in tool_inventory['platform']['supported_releases'])
          and (verify_arch in tool_inventory['platform']['supported_architectures']) }}
 
+- name: Classify platform support status
+  ansible.builtin.set_fact:
+    verify_platform_status: >-
+      {{ 'best_effort_override'
+         if ((verify_distribution not in tool_inventory['platform']['supported_distributions'] or verify_release not in tool_inventory['platform']['supported_releases']) and allow_unsupported_release)
+            or (verify_arch not in tool_inventory['platform']['supported_architectures'] and allow_unsupported_arch)
+         else 'unsupported_release'
+         if verify_distribution not in tool_inventory['platform']['supported_distributions'] or verify_release not in tool_inventory['platform']['supported_releases']
+         else 'unsupported_architecture'
+         if verify_arch not in tool_inventory['platform']['supported_architectures']
+         else 'supported_with_package_override'
+         if tool_inventory['platform']['release_package_overrides'][verify_release]
+         else 'supported' }}
+
 - name: Report platform status
   ansible.builtin.debug:
-    msg: "[platform] {{ verify_distribution }} {{ verify_release }} ({{ verify_arch }}) => {{ 'supported' if verify_platform_supported else 'unsupported (best-effort)' }}"
+    msg: "[platform] {{ verify_distribution }} {{ verify_release }} ({{ verify_arch }}) => {{ verify_platform_status }}"
 
 # ---------------------------------------------------------------------------
 # Tool command checks

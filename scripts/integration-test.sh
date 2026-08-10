@@ -5,7 +5,7 @@
 #
 # What it does:
 #   1. Static gates already covered by `make check` are NOT repeated here.
-#   2. Builds a throwaway Ubuntu 24.04 container, installs ansible-core + pyyaml,
+#   2. Builds a throwaway Ubuntu release container, installs ansible-core + pyyaml,
 #      creates a non-root test user, and runs:
 #        - Ansible syntax checks for every playbook
 #        - the identity role (user/home resolution from the account database)
@@ -19,7 +19,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-IMAGE="ubuntu:24.04"
+UBUNTU_RELEASE="${UBUNTU_RELEASE:-24.04}"
+case "$UBUNTU_RELEASE" in 24.04|26.04) ;; *) echo "ERROR: unsupported integration fixture: $UBUNTU_RELEASE" >&2; exit 2 ;; esac
+IMAGE="ubuntu:$UBUNTU_RELEASE"
 CONTAINER="devstation-integration-$RANDOM"
 
 cleanup() {
@@ -38,7 +40,7 @@ for d in ai databases documentation testing web; do
   echo "    compose/$d OK"
 done
 
-echo ">>> Starting throwaway Ubuntu 24.04 container ($IMAGE)"
+echo ">>> Starting throwaway Ubuntu $UBUNTU_RELEASE container ($IMAGE)"
 docker run --name "$CONTAINER" -d --workdir /repo \
   -v "$ROOT":/repo "$IMAGE" sleep infinity >/dev/null
 
@@ -75,34 +77,41 @@ EOF
   echo "    identity OK"
 '
 
-echo ">>> LibreOffice package availability in the Ubuntu 24.04 archive"
+echo ">>> Managed package availability in the Ubuntu $UBUNTU_RELEASE archive"
 docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   /opt/validation/bin/python3 - <<EOF
 import sys, yaml
 d = yaml.safe_load(open("/repo/group_vars/all.yml"))
-req = d["office_packages"]
-opt = d["office_packages_optional"]
-print(" ".join(req))
-print(" ".join(opt))
+packages = []
+for key, values in d.items():
+    if isinstance(values, list) and ("packages" in key or key.endswith("_apt_packages")):
+        packages.extend(p for p in values if isinstance(p, str))
+print(" ".join(dict.fromkeys(packages)))
 EOF
-' > /tmp/office_pkgs.$$ 2>/dev/null
-REQ="$(sed -n 1p /tmp/office_pkgs.$$)"
-OPT="$(sed -n 2p /tmp/office_pkgs.$$)"
-rm -f /tmp/office_pkgs.$$
+' > /tmp/managed_pkgs.$$ 2>/dev/null
+REQ="$(sed -n 1p /tmp/managed_pkgs.$$)"
+rm -f /tmp/managed_pkgs.$$
 docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  if apt-get install -y --dry-run '"$REQ"' '"$OPT"' >/dev/null 2>&1; then
-    echo "    LibreOffice required+optional packages all resolvable in 24.04 archive"
+  missing=0
+  for package in '"$REQ"'; do
+    if ! apt-cache show "$package" >/dev/null 2>&1; then
+      echo "FAIL: package unavailable: $package" >&2
+      missing=1
+    fi
+  done
+  if [[ "$missing" -eq 0 ]]; then
+    echo "    all managed packages resolvable in the selected Ubuntu archive"
   else
-    echo "FAIL: one or more office packages are not available in the Ubuntu 24.04 archive" >&2
+    echo "FAIL: one or more managed packages are not available in the Ubuntu archive" >&2
     exit 1
   fi
 '
-echo ">>> LibreOffice archive availability OK"
+echo ">>> Managed package archive availability OK"
 
 echo ">>> Profile-plan for every selectable profile"
 docker exec "$CONTAINER" bash -lc '

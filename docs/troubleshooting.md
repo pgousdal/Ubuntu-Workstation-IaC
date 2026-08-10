@@ -55,7 +55,7 @@ build. See `docs/flatpak.md`.
 
 ## Provisioning fails on an unsupported Ubuntu release or architecture
 
-Only Ubuntu 24.04 (amd64) is supported by default. If your release or
+Ubuntu 24.04 and 26.04 (amd64) are supported. If your release or
 architecture is outside `supported_releases` / `supported_architectures`, the
 `base` role fails with an actionable message. For an intentional best-effort
 (unvalidated) run set `allow_unsupported_release: true` and/or

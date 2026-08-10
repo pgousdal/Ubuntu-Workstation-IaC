@@ -7,8 +7,12 @@ on:
 
 jobs:
   static-validation:
-    name: Static validation
+    name: Static validation (Ubuntu ${{ matrix.ubuntu_release }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu_release: ["24.04", "26.04"]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,6 +47,11 @@ jobs:
 
       - name: Repository test suite (static validation only)
         run: pytest -q
+
+      - name: Target-release container integration
+        env:
+          UBUNTU_RELEASE: ${{ matrix.ubuntu_release }}
+        run: ./scripts/integration-test.sh
 
       - name: Docker Compose config validation
         run: |

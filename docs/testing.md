@@ -39,15 +39,15 @@ The pytest suite covers:
   match the version variables,
 - version-mode (`present`/`pinned`/`upgrade`) and checksum policy
   (`dev-warn`/`release-warn`/`strict-fail`) configuration and guards,
-- the package-availability audit (raw `apt` only in the shared role and the two
-  documented exceptions),
+- the 24.04/26.04 package audit, release overrides, required components, and
+  external repository declarations,
 - shared `apt_mgmt` / `flatpak_mgmt` usage,
 - OBS plugin contract completeness,
 - Compose project hygiene and `127.0.0.1` binding,
 - Makefile target presence (including `preflight` and `release-readiness`),
 - doctor/verify shared inventory correspondence, the 8-class Flatpak
   classification, deterministic `--json`, and version drift classification,
-- profile-scoped verification: the `office` profile, typed office package
+- profile/module-scoped verification: the `office` profile, typed office package
   lists, `doctor.sh --profile=`, the `verify` role's `verify_scope_profiles` /
   `verify_not_in_scope` plumbing, the `profile_state` manifest role, and the
   identity fallback model (no hardcoded `/home/<user>`),
@@ -77,18 +77,17 @@ This is a **safe** containerized check:
 
 1. validates every Compose project with `docker compose config` (nothing is
    started),
-2. starts a throwaway `ubuntu:24.04` container,
+2. starts throwaway `ubuntu:24.04` and `ubuntu:26.04` containers,
 3. installs `ansible-core` + `pyyaml` inside it,
 4. creates a non-root test user and runs the `identity` role, asserting the
    home directory resolves from the account database,
-5. checks that every `office_packages` + `office_packages_optional` entry
-   resolves in the Ubuntu 24.04 archive (no-PPA policy),
+5. checks that every managed package resolves in each Ubuntu archive,
 6. runs `profile_plan` for every selectable profile,
 7. syntax-checks every playbook.
 
 No host package is installed, no group membership is changed, and the container
 is removed afterwards. This is the recommended way to validate the playbooks on
-a real Ubuntu 24.04 baseline before provisioning a physical machine.
+both supported baselines before provisioning a physical machine.
 
 ## Release-readiness tier (`make release-readiness`)
 
@@ -107,7 +106,7 @@ optional LDtk are intentionally **not** gates.
 
 ```bash
 make preflight               # no-change static + runtime gates
-make integration-test        # containerized Ubuntu 24.04 checks
+make integration-test        # containerized Ubuntu 24.04 + 26.04 checks
 make profile-plan PROFILE=base     # (also developer, ai, office, ...) resolve roles
 make dry-run                 # check-mode, no changes (needs sudo)
 make profile PROFILE=base    # then developer, ai, embedded, ... on the machine
@@ -127,6 +126,5 @@ in CI. After provisioning a machine, confirm with `make verify` and
 
 ## CI
 
-`.github/workflows/ci.yml` runs the static tier only (shell syntax, Ansible
-syntax for all profile/module playbooks, pytest, Compose `config`, preflight external
-policy, newline-at-EOF, whitespace). It never provisions a desktop.
+`.github/workflows/ci.yml` runs static validation and isolated integration in a
+24.04/26.04 target matrix. It never provisions a desktop.

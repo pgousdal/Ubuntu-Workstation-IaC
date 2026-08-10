@@ -12,15 +12,16 @@ Compose and are stopped when not needed.
 
 ## Supported platforms
 
-- Ubuntu 24.04 LTS (amd64) — primary, validated target
-- Other Ubuntu LTS lines **fail** unless `allow_unsupported_release: true`
+- Ubuntu 24.04 LTS and Ubuntu 26.04 LTS (amd64) — validated targets
+- Other Ubuntu releases **fail** unless `allow_unsupported_release: true`
   (best-effort, unvalidated)
 - Other architectures **fail** unless `allow_unsupported_arch: true`
   (best-effort)
 - arm64 installers are provided by uv/mise where the vendor ships them, but amd64
   is the only architecture that is validated here
 
-Limitations are documented in [`docs/profiles.md`](docs/profiles.md).
+The canonical matrix and application-specific notes are in
+[`docs/platforms.md`](docs/platforms.md).
 
 ## Profiles
 
@@ -108,7 +109,7 @@ make verify            # verify required components are installed (non-zero on f
 make doctor            # scripted health check (non-zero on required missing)
 make doctor-json       # deterministic machine-readable JSON health check
 make verify-profile PROFILE=office   # scope verification to a single profile
-make integration-test  # safe, containerized Ubuntu 24.04 integration checks
+make integration-test  # safe Ubuntu 24.04 + 26.04 container checks
 make release-readiness # 12-point release readiness report (--json for machine-readable)
 ```
 
@@ -176,7 +177,7 @@ After provisioning, log out and back in so shell hooks (`mise`, `direnv`,
   `docs/external-tools.md`.
 - External checksum policy: `sha256:hex` integrity checks, `dev-warn` default;
   `strict-fail` (or `external_checksums_required: true`) before releasing.
-- Platform policy: only Ubuntu 24.04 (amd64) is supported by default; other
+- Platform policy: Ubuntu 24.04 and 26.04 (amd64) are supported; other
   releases/architectures fail unless `allow_unsupported_*` is explicitly set.
 - The workstation user/home are resolved from the account database, never
   assumed; provisioning refuses to run as root.

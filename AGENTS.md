@@ -13,7 +13,7 @@
 - Never invent a checksum. External checksums are `sha256:hex` (or bare hex);
   under `checksum_policy: strict-fail` / `external_checksums_required: true` an
   empty checksum must fail BEFORE download.
-- Platform policy is strict: only Ubuntu 24.04 (amd64) by default. New
+- Platform policy is strict: only Ubuntu 24.04 and 26.04 (amd64) by default. New
   release/arch handling must fail unless `allow_unsupported_release` /
   `allow_unsupported_arch` is explicitly set, and print a prominent warning when
   overridden.

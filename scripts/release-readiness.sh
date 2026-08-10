@@ -43,11 +43,12 @@ root, doctor_json = sys.argv[1], sys.argv[2]
 gv = yaml = None
 import yaml
 gv = yaml.safe_load(open(os.path.join(root, "group_vars/all.yml")))
+platform_audit = yaml.safe_load(open(os.path.join(root, "config/platform.yml")))
 doc = json.loads(doctor_json)
 
 checks = doc.get("checks", [])
 summ = doc.get("summary", {})
-sysinfo = doc.get("system", {})
+sysinfo = doc.get("platform", doc.get("system", {}))
 
 def has_status(name, status):
     return any(c.get("name") == name and c.get("status") == status for c in checks)
@@ -103,6 +104,14 @@ if not os.path.exists(os.path.expanduser("~/.codex/auth.json")):
 
 release_ready = True
 blockers = []
+support_matrix = {}
+for release in gv.get("supported_releases", []):
+    package_ok = release in platform_audit.get("platforms", {}) and not platform_audit["package_audit"]["unavailable"].get(release, [])
+    docker_ok = platform_audit.get("external_apt_audit", {}).get("docker", {}).get(release, {}).get("status") == "supported"
+    support_matrix[release] = {"packages_validated": package_ok, "external_repositories_validated": docker_ok,
+                               "optional_gaps": ["LDtk is optional and unavailable on Flathub"]}
+    if not package_ok or not docker_ok:
+        release_ready = False; blockers.append(f"Ubuntu {release} support audit incomplete")
 if summ.get("missing_required", 0) > 0:
     release_ready = False; blockers.append("missing required components")
 if strict and cs_missing:
@@ -110,6 +119,7 @@ if strict and cs_missing:
 
 print(json.dumps({
     "platform": sysinfo,
+    "support_matrix": support_matrix,
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -178,8 +188,11 @@ def yn(b): return "yes" if b else "no"
 print("Release readiness report")
 print("=" * 52)
 sysinfo = f["platform"]
-print(f"1.  platform                    {sysinfo.get('id','?')} {sysinfo.get('release','?')} ({sysinfo.get('arch','?')}) "
-      f"release_supported={sysinfo.get('release_supported','?')} arch_supported={sysinfo.get('arch_supported','?')}")
+print(f"1.  platform                    {sysinfo.get('distribution',sysinfo.get('id','?'))} {sysinfo.get('release','?')} ({sysinfo.get('architecture',sysinfo.get('arch','?'))}) "
+      f"status={sysinfo.get('status','?')}")
+print("    support matrix              " + ", ".join(
+      f"{release}: packages={'yes' if state['packages_validated'] else 'no'}, repos={'yes' if state['external_repositories_validated'] else 'no'}"
+      for release, state in sorted(f["support_matrix"].items())))
 print(f"2.  required components         missing={f['required_missing']} (must be 0)")
 print(f"3.  optional components         missing={f['optional_missing']}")
 print(f"4.  disabled commercial apps    {', '.join(f['disabled_commercial']) if f['disabled_commercial'] else 'none (informational)'}")

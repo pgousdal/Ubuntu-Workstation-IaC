@@ -2,6 +2,14 @@
 
 ## Unreleased (M1.1)
 
+- Validated Ubuntu 26.04 amd64 alongside 24.04, including all managed archive
+  packages, official components, Docker CE suites, Flatpak host behavior, and
+  the existing user-scoped runtime layer; no M1.2 payloads were added.
+- Added deterministic platform classifications, per-release package override
+  metadata, dual-release integration fixtures, and platform support docs.
+- Corrected M1.1 state documentation to include module application callers and
+  profile/module-scoped verification.
+
 - Added canonical profile/module metadata, deterministic planning, and module
   plan/apply/verify interfaces without adding M1 application payloads.
 - Added atomic applied-state schema v2 and non-destructive M0 state migration.

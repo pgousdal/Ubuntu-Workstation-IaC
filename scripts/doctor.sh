@@ -27,7 +27,9 @@
 #                       missing_required | missing_optional | disabled |
 #                       unavailable_on_remote | unsupported_on_platform |
 #                       license_sensitive_opt_in | not_in_scope
-#   platform            supported | unsupported (best-effort; never fatal)
+#   platform            supported | supported_with_package_override |
+#                       unsupported_release | unsupported_architecture |
+#                       best_effort_override (never fatal)
 #
 # Usage:
 #   ./scripts/doctor.sh              human-readable output
@@ -54,6 +56,7 @@ done
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INVENTORY="$SCRIPT_DIR/tool_inventory.yml"
+GROUP_VARS="$SCRIPT_DIR/../group_vars/all.yml"
 STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/state.yml"
 LEGACY_STATE_FILE="$HOME/.local/state/ubuntu-workstation-iac/profiles.yml"
 
@@ -312,6 +315,29 @@ esac
 case ",$supported_arches," in
   *",$sys_arch,"*) arch_supported=true ;;
 esac
+platform_status="supported"
+if [[ "$sys_dist" != "ubuntu" || "$release_supported" != true ]]; then
+  platform_status="unsupported_release"
+elif [[ "$arch_supported" != true ]]; then
+  platform_status="unsupported_architecture"
+else
+  has_override="$(python3 - "$INVENTORY" "$sys_release" <<'PY'
+import sys, yaml
+p = yaml.safe_load(open(sys.argv[1])).get("platform", {})
+print(str(bool(p.get("release_package_overrides", {}).get(sys.argv[2], False))).lower())
+PY
+)"
+  [[ "$has_override" == true ]] && platform_status="supported_with_package_override"
+fi
+best_effort_enabled="$(python3 - "$GROUP_VARS" <<'PY'
+import sys, yaml
+v = yaml.safe_load(open(sys.argv[1]))
+print(str(bool(v.get("allow_unsupported_release") or v.get("allow_unsupported_arch"))).lower())
+PY
+)"
+if [[ "$platform_status" == unsupported_* && "$best_effort_enabled" == true ]]; then
+  platform_status="best_effort_override"
+fi
 
 # Resolve profile/module scope and run the checks.
 scope_line="$(resolve_scopes)" || exit 2
@@ -351,6 +377,8 @@ if $JSON_MODE; then
   done
   checks_json+="]"
   printf '{\n'
+  printf '  "platform": {"distribution": "%s", "release": "%s", "architecture": "%s", "status": "%s"},\n' \
+    "${sys_dist^}" "$sys_release" "$sys_arch" "$platform_status"
   printf '  "system": {"id": "%s", "release": "%s", "arch": "%s", "release_supported": "%s", "arch_supported": "%s"},\n' \
     "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
   printf '  "policy": {"supported_releases": "%s", "supported_arches": "%s", "profile_scope": "%s", "module_scope": "%s", "module_statuses": %s, "update_checked": %s},\n' \
@@ -393,8 +421,8 @@ else
 fi
 
 printf '\n'
-printf 'Platform: %s %s (%s) — supported release: %s, supported arch: %s.\n' \
-  "$sys_dist" "$sys_release" "$sys_arch" "$release_supported" "$arch_supported"
+printf 'Platform: %s %s (%s) — %s.\n' \
+  "$sys_dist" "$sys_release" "$sys_arch" "$platform_status"
 printf 'Profile scope: %s. Components from unapplied profiles are reported as not_in_scope.\n' \
   "$RESOLVED_PROFILES"
 printf 'Module scope: %s. Module statuses: %s.\n' "$RESOLVED_MODULES" "$MODULE_STATUSES"

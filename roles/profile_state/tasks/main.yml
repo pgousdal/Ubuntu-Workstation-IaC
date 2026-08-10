@@ -9,8 +9,8 @@
 #   - safe to re-run; removed/rebuild behaviour is documented in
 #     docs/architecture.md (delete the file to reset expectations to `base`)
 #
-# Only `profile.yml` and `workstation.yml` invoke this role, at the END of a
-# successful run, so a failed provisioning run never records itself.
+# `profile.yml`, `module.yml`, and `workstation.yml` invoke this role at the END
+# of a successful run, so a failed provisioning run never records itself.
 
 - name: Ensure the profile state directory exists
   ansible.builtin.file:

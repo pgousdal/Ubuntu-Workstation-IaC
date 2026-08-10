@@ -152,7 +152,7 @@ def test_platform_variables_are_configured():
     assert data["supported_architectures"] == ["x86_64"]
     assert data["allow_unsupported_arch"] is False
     assert data["allow_unsupported_release"] is False
-    assert data["supported_releases"] == ["24.04"]
+    assert data["supported_releases"] == ["24.04", "26.04"]
 
 
 def test_playbooks_load_group_vars_explicitly():
@@ -913,7 +913,7 @@ def test_makefile_has_verify_profile_target():
 def test_preflight_and_integration_cover_office():
     pre = (ROOT / "scripts/preflight.sh").read_text(encoding="utf-8")
     it = (ROOT / "scripts/integration-test.sh").read_text(encoding="utf-8")
-    assert "office" in pre and "office_packages" in it
+    assert "office" in pre and "managed packages" in it
     assert "profile_roles" in it or "profiles" in it
 
 

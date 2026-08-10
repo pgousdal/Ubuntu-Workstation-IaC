@@ -1,0 +1,45 @@
+---
+schema_version: 1
+validated_at: "2026-08-10"
+platforms:
+  "24.04": {name: "Ubuntu 24.04 LTS", codename: noble, architecture: x86_64, status: supported}
+  "26.04": {name: "Ubuntu 26.04 LTS", codename: resolute, architecture: x86_64, status: supported}
+package_audit:
+  mechanism:
+    "24.04": "apt-cache policy in official ubuntu:24.04 container after apt-get update"
+    "26.04": "apt-cache policy on Ubuntu 26.04 amd64 host official archive"
+  classification: available_on_both
+  components:
+    main:
+      [git, jq, tmux, build-essential, htop, curl, wget, unzip, zip,
+       ca-certificates, gnupg, software-properties-common, cmake, gdb,
+       valgrind, pkg-config, sqlite3, postgresql-client, tcpdump,
+       libreoffice-gtk3, libreoffice-gnome, libreoffice-help-en-us,
+       libreoffice-l10n-en-gb, libreoffice-l10n-nb,
+       libreoffice-l10n-nn]
+    universe:
+      [git-lfs, gh, ripgrep, fd-find, yq, shellcheck, shfmt, direnv, tree,
+       btop, flatpak, fzf, bat, eza, zoxide, hyperfine, clang, clangd, lld,
+       ninja-build, lldb, ccache, tig, sqlitebrowser, redis-tools,
+       imagemagick, libimage-exiftool-perl, pngquant, ffmpeg, thonny,
+       spyder, tiled, blender, grafx2, gimp, krita, inkscape, audacity,
+       ardour, lmms, avrdude, gcc-avr, avr-libc, gcc-arm-none-eabi,
+       gdb-multiarch, openocd, dfu-util, picocom, minicom, fs-uae, hatari,
+       dosbox-x, scummvm, mame, pandoc, graphviz, plantuml, doxygen,
+       wireshark, nmap, mtr, iperf3, libreoffice, myspell-nb, myspell-nn,
+       obs-studio, handbrake, handbrake-cli, mkvtoolnix, mkvtoolnix-gui,
+       mediainfo, kdenlive, yt-dlp]
+    multiverse: [vice]
+  unavailable: {"24.04": [], "26.04": []}
+  renamed: {"24.04": {}, "26.04": {}}
+external_apt_audit:
+  docker:
+    "24.04": {suite: noble, architecture: amd64, status: supported}
+    "26.04": {suite: resolute, architecture: amd64, status: supported}
+flatpak_audit:
+  host_package: {"24.04": available, "26.04": available}
+  remote: flathub
+  release_independent_ids: true
+runtime_audit:
+  architectures: {x86_64: {uv: x86_64, mise: x64, arduino_cli: Linux_64bit}}
+  status: "Existing GNU/Linux release artifacts and user-scoped PATH activation are release-independent; checksum/version policy unchanged."

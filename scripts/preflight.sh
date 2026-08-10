@@ -10,7 +10,7 @@
 #   5. architecture registry, resolver, and state migration fixtures
 #   6. profile/module plan samples
 #   7. Docker Compose config for every Compose project (when Docker present)
-#   8. external installer URL + checksum policy
+#   8. platform/package/repository metadata and external installer policy
 #
 # Exits non-zero when any FAIL step fails. Warnings never fail the run.
 #
@@ -37,12 +37,12 @@ fail() { printf '   FAIL: %s\n' "$1"; failures=$((failures+1)); }
 step "1. Platform inspection"
 INV="$SCRIPT_DIR/tool_inventory.yml"
 if command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
-  read -r dist release arch \
+  IFS='|' read -r dist release arch \
     <<<"$(python3 - "$INV" <<'PY'
 import sys, yaml
 inv = yaml.safe_load(open(sys.argv[1]))
 pl = inv.get("platform", {})
-print(' '.join(pl.get("supported_distributions", [])), ' '.join(pl.get("supported_releases", [])), ' '.join(pl.get("supported_architectures", [])))
+print('|'.join([','.join(x) for x in (pl.get("supported_distributions", []), pl.get("supported_releases", []), pl.get("supported_architectures", []))]))
 PY
 )"
 else
@@ -53,9 +53,9 @@ cur_dist="other"; cur_rel="unknown"; cur_arch="$(uname -m)"
 if grep -qi '^ID=ubuntu' /etc/os-release 2>/dev/null; then cur_dist="ubuntu"; fi
 cur_rel="$(grep -oP 'VERSION_ID="\K[^"]+' /etc/os-release 2>/dev/null || echo unknown)"
 
-case " $dist " in *" $cur_dist "*) dist_ok=1 ;; *) dist_ok=0 ;; esac
-case " $release " in *" $cur_rel "*) rel_ok=1 ;; *) rel_ok=0 ;; esac
-case " $arch " in *" $cur_arch "*) arch_ok=1 ;; *) arch_ok=0 ;; esac
+case ",${dist,,}," in *",$cur_dist,"*) dist_ok=1 ;; *) dist_ok=0 ;; esac
+case ",$release," in *",$cur_rel,"*) rel_ok=1 ;; *) rel_ok=0 ;; esac
+case ",$arch," in *",$cur_arch,"*) arch_ok=1 ;; *) arch_ok=0 ;; esac
 
 printf '   Detected: %s (dist=%s release=%s arch=%s)\n' "$cur_dist" "$cur_dist" "$cur_rel" "$cur_arch"
 if [[ "$dist_ok" -eq 1 && "$rel_ok" -eq 1 && "$arch_ok" -eq 1 ]]; then
@@ -83,11 +83,18 @@ step "4. pytest suite"
 PYTEST_CMD=""
 if command -v python3 >/dev/null 2>&1 && python3 -m pytest --version >/dev/null 2>&1; then
   PYTEST_CMD="python3 -m pytest"
-elif command -v pytest >/dev/null 2>&1 && pytest --version >/dev/null 2>&1; then
+elif command -v pytest >/dev/null 2>&1 && pytest --collect-only -q tests/test_architecture.py >/dev/null 2>&1; then
   PYTEST_CMD="pytest"
 fi
 if [[ -n "$PYTEST_CMD" ]]; then
   if $PYTEST_CMD -q >/dev/null 2>&1; then ok "pytest passed ($PYTEST_CMD)"; else fail "pytest failed ($PYTEST_CMD)"; fi
+elif command -v uv >/dev/null 2>&1; then
+  if UV_CACHE_DIR="${UV_CACHE_DIR:-${TMPDIR:-/tmp}/ubuntu-workstation-uv-cache}" UV_TOOL_DIR="${UV_TOOL_DIR:-${TMPDIR:-/tmp}/ubuntu-workstation-uv-tools}" \
+       uvx --from pytest --with pyyaml pytest -q >/dev/null 2>&1; then
+    ok "pytest passed (isolated uvx environment)"
+  else
+    fail "pytest failed (isolated uvx environment)"
+  fi
 else
   warn "pytest not found; install pytest+pyyaml in an isolated venv and re-run"
 fi
@@ -141,7 +148,12 @@ else
 fi
 
 # --- 8. external installer URL + checksum policy ----------------------------
-step "8. External installer URL + checksum policy"
+step "8. Platform/package/repository metadata and external installer policy"
+if python3 scripts/platform_policy.py validate >/dev/null; then
+  ok "24.04/26.04 package maps, components, overrides, and external repositories"
+else
+  fail "platform/package metadata"
+fi
 python3 - "$SCRIPT_DIR/../group_vars/all.yml" <<'PY'
 import re, sys, yaml
 gv = yaml.safe_load(open(sys.argv[1]))

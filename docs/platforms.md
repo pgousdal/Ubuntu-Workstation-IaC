@@ -1,0 +1,30 @@
+# Supported platforms
+
+| Platform | Architecture | Status |
+| --- | --- | --- |
+| Ubuntu 24.04 LTS | amd64 (`x86_64`) | supported |
+| Ubuntu 26.04 LTS | amd64 (`x86_64`) | supported |
+| Ubuntu other | amd64 | unsupported unless `allow_unsupported_release` |
+| Ubuntu | arm64 | best-effort only with `allow_unsupported_arch`; not validated |
+| Debian | any | unsupported |
+
+The canonical machine-readable policy is split between `group_vars/all.yml`,
+`scripts/tool_inventory.yml`, and the audited evidence in
+`config/platform.yml`; preflight asserts that they agree.
+
+Both supported releases expose all 99 managed APT package names. No release
+override is active. The package set requires Ubuntu `main`, `universe`, and
+`multiverse` (`vice` is the sole multiverse package). These components are
+enabled idempotently through Ubuntu's official `add-apt-repository` mechanism.
+
+Docker CE is the only implemented external APT channel. The vendor-published
+`noble` and `resolute` suites are declared explicitly; an undeclared release
+fails instead of substituting an older codename. VSCodium remains planned and
+does not configure an external repository in M1.1.1.
+
+Flatpak IDs are release-independent. The Ubuntu `flatpak` host package is
+available on both targets; required/optional, scope, LDtk fallback, GodotSharp,
+and Aseprite policies are unchanged. Existing uv, mise, Node/Corepack, Python
+CLI, AI CLI, Mermaid, inkjs, and optional Arduino CLI artifacts use GNU/Linux
+architecture mappings rather than Ubuntu codenames, so no 26.04 fallback is
+needed.

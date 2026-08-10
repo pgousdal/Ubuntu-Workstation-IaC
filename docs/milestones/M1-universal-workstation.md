@@ -2,7 +2,7 @@
 
 **Project:** Ubuntu-Workstation-IaC  
 **Status:** Draft specification  
-**Target:** Ubuntu 24.04 LTS amd64  
+**Target:** Ubuntu 24.04 LTS amd64 and Ubuntu 26.04 amd64
 **Milestone:** M1  
 **Purpose:** Canonical engineering specification for evolving the existing M0 workstation into a modular, reproducible universal developer, creator, electronics, retro-development, and release-engineering workstation.
 
@@ -1844,7 +1844,7 @@ Test:
 
 ### 51.2 Container integration tests
 
-Use an Ubuntu 24.04 environment for safe checks such as:
+Use Ubuntu 24.04 and Ubuntu 26.04 environments for safe checks such as:
 
 - APT package availability
 - profile/module planning

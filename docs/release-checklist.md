@@ -12,8 +12,8 @@ static gates).
 - [ ] `make preflight` passes (platform inspection, shell syntax, playbook
       syntax, pytest, profile-plan samples, Compose config, external
       URL/checksum policy — no host changes).
-- [ ] `make integration-test` passes (Ubuntu 24.04 container, identity role,
-      LibreOffice archive availability, profile-plan for all profiles, playbook
+- [ ] `make integration-test` passes (Ubuntu 24.04 and 26.04 containers,
+      all managed package availability, identity, all plans, and playbook
       syntax).
 - [ ] `make release-readiness` reports all 12 items and is release-ready
       (no missing required components; checksum policy satisfied). Item 5 lists
@@ -29,7 +29,7 @@ static gates).
 
 - [ ] Every profile still starts with `identity` and resolves the correct
       non-root user/home (`make profile-plan PROFILE=<x>` for a sample).
-- [ ] Platform policy is strict: only Ubuntu 24.04 (amd64) by default;
+- [ ] Platform policy is strict: only Ubuntu 24.04 and 26.04 (amd64) by default;
       `allow_unsupported_release` / `allow_unsupported_arch` overrides fail
       closed with a prominent warning (`docs/architecture.md`).
 - [ ] All `apt` packages are required-or-optional via `roles/apt_mgmt`; no
@@ -70,6 +70,6 @@ static gates).
 
 ## Deployment smoke test
 
-- [ ] On a real Ubuntu 24.04 (amd64) machine: `make profile PROFILE=base` then
+- [ ] On real Ubuntu 24.04 and 26.04 (amd64) machines: `make profile PROFILE=base` then
       `make verify` both succeed.
 - [ ] Re-run the same profile; no unnecessary changes (idempotence).

@@ -37,9 +37,21 @@ allow_unsupported_arch: false
 # Distribution major versions that are considered officially supported.
 # Anything else fails with an actionable message unless allow_unsupported_release
 # is intentionally set to true for best-effort (unvalidated) runs; overriding
-# prints a prominent warning. 24.04 LTS is the only validated release.
-supported_releases: ["24.04"]
+# prints a prominent warning. Both supported releases are validated on amd64.
+supported_releases: ["24.04", "26.04"]
 allow_unsupported_release: false
+
+required_ubuntu_components: [main, universe, multiverse]
+apt_package_overrides:
+  "24.04": {remove: [], replace: {}}
+  "26.04": {remove: [], replace: {}}
+external_apt_repositories:
+  docker:
+    required: true
+    url: https://download.docker.com/linux/ubuntu
+    key_url: https://download.docker.com/linux/ubuntu/gpg
+    architectures: {x86_64: amd64}
+    releases: {"24.04": noble, "26.04": resolute}
 
 # ---------------------------------------------------------------------------
 # Profile dependency model.
