@@ -163,6 +163,13 @@ tools:
   - {name: c1541, category: optional, command: "c1541 -version", profiles: [retro], modules: [c64-dev]}
   - {name: vice-c64, category: optional, command: "command -v x64sc >/dev/null || command -v x64 >/dev/null", profiles: [retro], modules: [c64-dev]}
   - {name: fs-uae, category: optional, command: "fs-uae --version", profiles: [retro], modules: [amiga-dev]}
+  - {name: syncterm, category: required, command: "syncterm --version", expected_version: "1.9rc4", version_match: "[0-9][0-9.rc]*", known_paths: ["$HOME/.local/bin/syncterm"], modules: [bbs-terminal]}
+  - {name: netrunner, category: optional, command: "netrunner --version", expected_version: "2.00", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/netrunner"], modules: [bbs-terminal], reason: "optional official local artifact; upstream has no immutable checksummed Linux channel"}
+  - {name: durdraw, category: required, command: "durdraw --version", expected_version: "0.29.0", version_match: "[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/durdraw"], modules: [bbs-art]}
+  - {name: sauce-helper, category: required, command: "sauce --help >/dev/null", known_paths: ["$HOME/.local/bin/sauce"], modules: [bbs-art]}
+  - {name: textmode-helper, category: required, command: "textmode --help >/dev/null", known_paths: ["$HOME/.local/bin/textmode"], modules: [bbs-art]}
+  - {name: moebius, category: optional, command: "dpkg-query -W -f='${Status}' moebius | grep -q 'install ok installed'", modules: [bbs-art], reason: "optional official local artifact pending authoritative checksum"}
+  - {name: pablodraw, category: optional, command: "command -v pablodraw", modules: [bbs-art], reason: "manual upstream Eto/GTK compatibility workflow; reuses dotnet ownership"}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
   - {name: clang, category: required, command: "clang --version", profiles: [developer]}
   - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}

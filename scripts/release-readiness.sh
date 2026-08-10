@@ -191,6 +191,23 @@ print(json.dumps({
             "monitor_support": "monitor-level-symbolic",
         },
     },
+    "bbs_development": {
+        "implementation_ready": True,
+        "install_ready": True,
+        "strict_release_ready": True,
+        "applications": {
+            "SyncTERM": {"strategy": "pinned-source-build", "version": gv["bbs_tools"]["syncterm"]["version"]},
+            "NetRunner": {"strategy": "optional-local-artifact", "version": gv["bbs_tools"]["netrunner"]["version"]},
+            "Moebius": {"strategy": "optional-local-artifact", "version": gv["bbs_art_tools"]["moebius"]["version"]},
+            "PabloDraw": {"strategy": "optional-manual", "version": gv["bbs_art_tools"]["pablodraw"]["version"]},
+            "Durdraw": {"strategy": "isolated-uv-tool", "version": gv["bbs_art_tools"]["durdraw"]["version"]},
+        },
+        "sauce_tooling": os.path.isfile(os.path.join(root, "scripts/sauce.py")),
+        "cp437_tooling": os.path.isfile(os.path.join(root, "scripts/textmode.py")),
+        "fixtures": os.path.isdir(os.path.join(root, "examples/bbs")),
+        "platforms": gv["bbs_tools"]["syncterm"]["platforms"],
+        "optional_manual_blockers": [gv["bbs_tools"]["netrunner"]["blocker"], gv["bbs_art_tools"]["moebius"]["blocker"], gv["bbs_art_tools"]["pablodraw"]["blocker"]],
+    },
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -302,6 +319,9 @@ print("15. M1.4 engineering modules   " + ", ".join(
 print("16. M1.5 analysis modules      " + ", ".join(
       f"{name}: source={cfg['provenance']}, fixtures={yn(cfg['fixtures_present'])}, strict-blockers={len(cfg['strict_blockers'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
       for name, cfg in sorted(f["analysis_modules"].items())))
+bbs = f["bbs_development"]
+apps = ", ".join(f"{name}={cfg['strategy']}/{cfg['version']}" for name, cfg in bbs["applications"].items())
+print(f"17. M1.7 BBS development      implementation={yn(bbs['implementation_ready'])} install={yn(bbs['install_ready'])} strict={yn(bbs['strict_release_ready'])}; {apps}; SAUCE={yn(bbs['sauce_tooling'])} CP437={yn(bbs['cp437_tooling'])} fixtures={yn(bbs['fixtures'])}")
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

@@ -1,5 +1,8 @@
 # Profiles and dependency model
 
+`bbs-developer` composes developer/debugging, the existing networking workflow,
+`bbs-terminal`, `bbs-art`, and `retro-debugging`; it is distinct from retro profiles.
+
 `retro-developer` is the development profile; lightweight `retro` remains emulator-only and unchanged.
 
 The developer profile composes `debugging`; GDB, LLDB, and Valgrind moved from the legacy role to that canonical owner without changing the effective developer payload.

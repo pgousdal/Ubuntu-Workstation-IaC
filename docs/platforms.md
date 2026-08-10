@@ -1,5 +1,8 @@
 # Supported platforms
 
+M1.7 targets Ubuntu 24.04/26.04 amd64 and labels generic source, uv, and manual
+channels accurately rather than calling them Ubuntu-native.
+
 M1.6 uses Ubuntu archive `cc65`, `64tass`, `acme`, `vice`, and `lha` on 24.04/26.04 amd64. Amiga GCC is a generic pinned source build, never described as Ubuntu-native.
 
 M1.5 required package names are audited for Ubuntu 24.04 and 26.04 amd64. Release-varying analysis packages are optional and checked by `apt_mgmt`; absence warns without silently choosing another source.

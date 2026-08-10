@@ -300,5 +300,32 @@ PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "M1.6 retro-development policy" ; else fail "M1.6 retro-development policy"; fi
 
+python3 - "$SCRIPT_DIR/../group_vars/all.yml" "$SCRIPT_DIR/../config/architecture.yml" "$SCRIPT_DIR/.." <<'PY'
+import pathlib, re, sys, yaml
+gv=yaml.safe_load(open(sys.argv[1])); arch=yaml.safe_load(open(sys.argv[2])); root=pathlib.Path(sys.argv[3])
+assert all(arch["modules"][m]["status"] == "implemented" for m in ("bbs-terminal", "bbs-art"))
+assert arch["profiles"]["bbs-developer"]["status"] == "implemented"
+assert not {"bbs-terminal", "bbs-art"} & set(arch["profiles"]["retro-developer"]["modules"])
+sync=gv["bbs_tools"]["syncterm"]
+assert sync["upstream"] == "https://gitlab.synchro.net/main/sbbs" and sync["version"] != "latest"
+assert "latest" not in sync["source_url"].lower()
+for section in ("bbs_tools", "bbs_art_tools"):
+    for tool in gv[section].values():
+        assert tool["config_policy"] == "preserve" and tool["version"]
+assert gv["bbs_art_tools"]["pablodraw"]["runtime_owner"] == "dotnet"
+assert gv["bbs_art_tools"]["durdraw"]["channel"] == "uv-tool"
+for artifact in gv["bbs_local_artifacts"]:
+    assert not artifact["enabled"] and not artifact["filename"] and not artifact["sha256"]
+text="\n".join(p.read_text().lower() for p in root.glob("roles/bbs_*/tasks/*.yml"))
+for forbidden in ("pip install", "curl |", "/dev/tty", "telnet ", "rlogin "):
+    assert forbidden not in text
+assert (root/"examples/bbs/README.md").is_file()
+for p in (root/"examples/bbs").rglob("README.md"):
+    assert "original" in p.read_text().lower() or "awareness" in p.read_text().lower() or "local-only" in p.read_text().lower()
+print("   OK: M1.7 architecture, provenance, isolation, artifact, configuration, and fixture policy")
+PY
+rc=$?
+if [[ $rc -eq 0 ]]; then ok "M1.7 BBS/textmode policy" ; else fail "M1.7 BBS/textmode policy"; fi
+
 printf '\nPreflight complete: %d failure(s).\n' "$failures"
 [[ "$failures" -eq 0 ]]

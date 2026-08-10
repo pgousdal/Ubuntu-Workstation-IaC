@@ -1,5 +1,8 @@
 # Troubleshooting
 
+For missing optional M1.7 tools, follow the recorded blocker; never substitute
+an unofficial mirror for an authoritative artifact.
+
 For Amiga, distinguish a missing compiler (`amiga_build_ready` false) from absent legal runtime material. For C64, try `x64sc` then `x64`; build-only workflows do not need VICE.
 
 If `perf` is unavailable, inspect `/proc/sys/kernel/perf_event_paranoid` and the kernel-matched Ubuntu tools package; provisioning never changes the setting. Optional RE packages may warn when absent. Strict checksum failures require an official SHA-256 value, never a guess.

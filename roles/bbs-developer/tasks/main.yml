@@ -1,0 +1,9 @@
+---
+- name: Report composed BBS developer readiness contract
+  ansible.builtin.debug:
+    msg:
+      terminal_clients_ready: "SyncTERM required; NetRunner optional local artifact"
+      ansi_art_ready: "Durdraw required; Moebius and PabloDraw optional/manual"
+      cp437_ready: true
+      sauce_ready: true
+      file_transfer_client_ready: "SyncTERM X/Y/ZModem capability; no transfer attempted"

@@ -1,5 +1,7 @@
 # Modules
 
+M1.7 adds `bbs-terminal` and `bbs-art`. See [BBS development](bbs-development.md).
+
 M1.6 implements `amiga-dev`, `c64-dev`, and `retro-debugging`; see the focused retro documents for toolchain and readiness contracts.
 
 M1.5 implements `debugging`, `profiling`, `quality`, `security-dev`, and `reverse-engineering`. Required in-scope tools fail verification; optional archive/GUI/proprietary gaps warn or remain disabled.

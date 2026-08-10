@@ -14,7 +14,7 @@ package_audit:
       [git, jq, tmux, build-essential, htop, curl, wget, unzip, zip,
        ca-certificates, gnupg, software-properties-common, cmake, gdb, make,
        gcc, g++, bison, flex, texinfo, libgmp-dev, libmpfr-dev, libmpc-dev,
-       libisl-dev,
+       libisl-dev, libncurses-dev, libssl-dev,
        valgrind, pkg-config, sqlite3, postgresql-client, tcpdump,
        libreoffice-gtk3, libreoffice-gnome, libreoffice-help-en-us,
        libreoffice-l10n-en-gb, libreoffice-l10n-nb,
@@ -37,7 +37,8 @@ package_audit:
        linux-tools-common, heaptrack, hotspot, clang-tidy, cppcheck, iwyu,
        yamllint, ansible-lint, xxd, hexedit, elfutils, patchelf, strace,
        ltrace, apktool, qemu-user, bless, radare2, rizin, binwalk, jadx,
-       dex2jar, cc65, 64tass, acme, lha]
+       dex2jar, cc65, 64tass, acme, lha, libsdl2-dev, libsdl2-image-dev,
+       libssh2-1-dev]
       # M1.4 audited with apt-cache policy in the release environments above.
       # Qucs-S is absent from the supported archives and remains disabled.
     multiverse: [vice]
@@ -67,3 +68,6 @@ analysis_audit:
 retro_development_audit:
   "24.04": {status: audited, c64_channel: ubuntu-official-archive, amiga_channel: pinned-source-build}
   "26.04": {status: audited, c64_channel: ubuntu-official-archive, amiga_channel: pinned-source-build}
+bbs_development_audit:
+  "24.04": {status: audited, syncterm_channel: official-source-build, gui_channel: optional-manual}
+  "26.04": {status: audited, syncterm_channel: official-source-build, gui_channel: optional-manual}

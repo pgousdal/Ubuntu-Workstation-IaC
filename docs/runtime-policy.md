@@ -1,5 +1,8 @@
 # Runtime policy
 
+Durdraw uses an isolated uv tool directory. Any future PabloDraw build reuses
+the canonical `dotnet` owner and must not install another SDK.
+
 Non-APT retro toolchains install beneath the workstation user's `.local/share/ubuntu-workstation-iac/toolchains`; they never replace system GCC.
 
 Debugging, security development, reverse engineering, and RF design use distinct uv environments under `~/.local/share/ubuntu-workstation-iac/`. No M1.5 role uses system pip; markdownlint uses the mise-managed Node runtime with a user prefix.

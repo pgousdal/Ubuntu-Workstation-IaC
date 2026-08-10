@@ -1,5 +1,8 @@
 # Changelog
 
+- M1.7: add BBS clients, ANSI/CP437/SAUCE tooling, original fixtures, and the
+  `bbs-developer` profile with safe manual/local-artifact fallbacks.
+
 ## M1.6
 
 - Added `amiga-dev`, `c64-dev`, and `retro-debugging` modules and the `retro-developer` profile.

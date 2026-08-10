@@ -2112,6 +2112,9 @@ monitor/symbol debugging conventions.
 
 ### M1.7 — BBS development
 
+Status: implemented with SyncTERM source provisioning, explicit NetRunner,
+Moebius, and PabloDraw contracts, isolated Durdraw, and ANSI/CP437/SAUCE tests.
+
 - SyncTERM
 - NetRunner
 - bbs-terminal

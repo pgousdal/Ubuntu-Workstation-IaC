@@ -1,0 +1,49 @@
+---
+- name: Install BBS art archive prerequisites
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ bbs_art_packages }}"
+    pm_optional: "{{ bbs_art_packages_optional }}"
+
+- name: Check isolated Durdraw version
+  ansible.builtin.command:
+    argv: ["{{ bbs_art_tools.durdraw.environment }}/bin/durdraw", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: durdraw_existing
+
+- name: Install pinned Durdraw in a dedicated uv environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", tool, install, --python, python3, --install-dir, "{{ local_bin }}", --tool-dir, "{{ bbs_art_tools.durdraw.environment }}", "durdraw=={{ bbs_art_tools.durdraw.version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: >-
+    durdraw_existing.rc != 0 or bbs_art_tools.durdraw.update or
+    (external_tool_version_mode in ['pinned', 'upgrade'] and
+     bbs_art_tools.durdraw.version not in (durdraw_existing.stdout | default('')))
+
+- name: Install repository-owned textmode helpers
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/{{ item }}"
+    dest: "{{ local_bin }}/{{ item | regex_replace('\\.py$', '') }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  loop: [sauce.py, textmode.py]
+
+- name: Report optional graphical editor contracts
+  ansible.builtin.debug:
+    msg: "Moebius and PabloDraw remain explicit optional/manual applications; no GUI is launched and no settings are changed."
+
+- name: Validate enabled BBS art local artifacts before mutation
+  ansible.builtin.assert:
+    that:
+      - item.filename | length > 0
+      - item.sha256 | length > 0
+    fail_msg: "Enabled {{ item.name }} local artifact requires an explicit official file and SHA-256."
+  loop: "{{ bbs_local_artifacts | selectattr('module', 'equalto', 'bbs-art') | selectattr('enabled') | list }}"

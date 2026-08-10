@@ -10,7 +10,7 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
 .PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
-        compose-config syntax test integration-test preflight release-readiness
+        compose-config syntax test integration-test preflight release-readiness bbs-art-check bbs-art-info
 
 AMIGA_PROJECT ?= examples/amiga/c-hello
 C64_PROJECT ?= examples/c64/cc65-hello
@@ -147,6 +147,16 @@ c64-monitor:
 
 c64-clean:
 	$(MAKE) -C $(C64_PROJECT) clean
+
+bbs-art-check:
+	@python3 scripts/textmode.py ansi-info examples/bbs/ansi/hello-80x25.ans --json
+	@python3 scripts/textmode.py ansi-info examples/bbs/ansi/colors.ans --json
+	@python3 scripts/textmode.py ansi-info examples/bbs/ansi/cp437-boxes.ans --json
+	@python3 scripts/sauce.py validate examples/bbs/sauce/metadata-example.ans --json
+
+bbs-art-info:
+	@python3 scripts/sauce.py info examples/bbs/sauce/metadata-example.ans
+	@python3 scripts/textmode.py ansi-info examples/bbs/ansi/hello-80x25.ans
 
 ## compose: start temporary dev services for a compose profile
 compose:

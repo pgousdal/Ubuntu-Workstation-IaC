@@ -1,5 +1,8 @@
 # Testing
 
+`make bbs-art-check` validates original ANSI/CP437/SAUCE fixtures without GUI,
+network, transfer, or serial access; visual correctness remains manual.
+
 M1.6 CI builds open C64 and legal freestanding Amiga fixtures where toolchains are available. Emulator checks are opt-in, isolated, and timeout-bounded; absent runtime material is `SKIPPED`, never passed.
 
 M1.5 fixtures are source-only, bounded, and redistributable. CI may compile them and scan only explicit fixtures; it must not attach/profile processes, scan arbitrary repositories/images, refresh databases, execute foreign binaries, or open GUIs.

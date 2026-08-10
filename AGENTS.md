@@ -1,5 +1,9 @@
 # AGENTS.md
 
+- M1.7 BBS provisioning never connects to BBS hosts, accesses serial devices,
+  imports phonebooks, launches GUIs, or installs a BBS server. Unverifiable
+  Linux releases remain disabled manual/local-artifact contracts.
+
 - M1.6 retro builds remain ROM/NDK-free by default. Emulator automation is isolated and bounded; restricted Amiga material uses disabled local-artifact contracts.
 
 - M1.5 analysis modules never attach to processes/devices, weaken perf policy, scan arbitrary inputs, refresh vulnerability databases, sign, or install proprietary/offensive tooling. Their Python environments remain isolated.

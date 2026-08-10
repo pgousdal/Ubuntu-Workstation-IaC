@@ -1,5 +1,8 @@
 # Architecture
 
+M1.7 assigns terminal clients to `bbs-terminal`, art editors/helpers to
+`bbs-art`, and keeps `bbs-developer` as composition only.
+
 M1.6 adds `retro-debugging -> debugging + reverse-engineering`; both `amiga-dev` and `c64-dev` depend on `core + retro-debugging`. `retro-developer` composes the developer and lightweight retro profiles with profiling, reverse engineering, and both target modules.
 
 M1.5 graph: `debugging -> toolchains`, `profiling -> debugging`, `quality -> toolchains`, `security-dev -> toolchains`, and `reverse-engineering -> debugging + java`. Plans remain deterministic and identity-first; reverse engineering does not depend on security development.

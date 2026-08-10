@@ -1,0 +1,68 @@
+---
+- name: Install SyncTERM source-build dependencies
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ bbs_terminal_packages }}"
+    pm_optional: "{{ bbs_terminal_packages_optional }}"
+
+- name: Check installed SyncTERM without launching its interface
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/syncterm", --version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  changed_when: false
+  failed_when: false
+  register: syncterm_existing
+
+- name: Create deterministic SyncTERM source root
+  ansible.builtin.file:
+    path: "{{ bbs_tools.syncterm.install_root }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: syncterm_existing.rc != 0
+
+- name: Check out authoritative SyncTERM source at the exact release commit
+  ansible.builtin.git:
+    repo: "{{ bbs_tools.syncterm.upstream }}.git"
+    dest: "{{ bbs_tools.syncterm.install_root }}/src/sbbs"
+    version: "{{ bbs_tools.syncterm.revision }}"
+    recursive: true
+    update: "{{ external_tool_version_mode != 'present' }}"
+    force: "{{ external_tool_version_mode != 'present' }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: syncterm_existing.rc != 0
+
+- name: Build SyncTERM with the upstream GNU make entry point
+  ansible.builtin.command:
+    argv: [make, -C, "{{ bbs_tools.syncterm.install_root }}/src/sbbs/src/syncterm", RELEASE=1]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment: {HOME: "{{ workstation_home }}"}
+  when: syncterm_existing.rc != 0
+
+- name: Link SyncTERM into the user command directory
+  ansible.builtin.file:
+    src: "{{ bbs_tools.syncterm.install_root }}/src/sbbs/src/syncterm/gcc.linux.x64.exe.release/syncterm"
+    dest: "{{ local_bin }}/syncterm"
+    state: link
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  when: syncterm_existing.rc != 0
+
+- name: Validate explicitly enabled NetRunner local artifact contract
+  ansible.builtin.assert:
+    that:
+      - item.filename | length > 0
+      - item.sha256 | length > 0
+    fail_msg: "NetRunner requires the official user-supplied Linux archive and an explicit SHA-256."
+  loop: "{{ bbs_local_artifacts | selectattr('module', 'equalto', 'bbs-terminal') | selectattr('enabled') | list }}"
+
+- name: Report non-invasive terminal policy
+  ansible.builtin.debug:
+    msg: "No BBS connection, phonebook import, file transfer, serial-device access, or configuration write is performed."

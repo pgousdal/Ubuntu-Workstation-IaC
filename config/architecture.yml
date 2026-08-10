@@ -21,6 +21,7 @@ profiles:
   docker: {status: implemented, profiles: [base], modules: [docker-runtime], roles: []}
   office: {status: implemented, profiles: [base], modules: [], roles: [office]}
   retro-developer: {status: implemented, profiles: [developer, retro], modules: [profiling, reverse-engineering, retro-debugging, amiga-dev, c64-dev], roles: [retro-developer]}
+  bbs-developer: {status: implemented, profiles: [developer, networking], modules: [bbs-terminal, bbs-art, retro-debugging], roles: [bbs-developer]}
 
 # Modules are reusable capabilities. M1.1 exposes existing M0 capabilities as
 # modules without adding software. Planned entries are metadata only and are
@@ -146,6 +147,16 @@ modules:
     modules: [core, retro-debugging]
     roles: [c64_dev]
     description: Commodore 64 C and 6502 assembly cross-development
+  bbs-terminal:
+    status: implemented
+    modules: [core]
+    roles: [bbs_terminal]
+    description: SyncTERM and NetRunner terminal-client testing without connections or phonebook changes
+  bbs-art:
+    status: implemented
+    modules: [toolchains]
+    roles: [bbs_art]
+    description: ANSI, CP437, SAUCE, and textmode art tools with Moebius, PabloDraw, and Durdraw contracts
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

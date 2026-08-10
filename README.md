@@ -1,5 +1,9 @@
 # Ubuntu Workstation IaC
 
+M1.7 provides `bbs-terminal`, `bbs-art`, and `bbs-developer` workflows for BBS
+clients, ANSI/CP437 art, and SAUCE inspection. See
+[`docs/bbs-development.md`](docs/bbs-development.md).
+
 M1.6 adds a first-class `retro-developer` profile with real Amiga and C64 cross-build workflows. See [retro development](docs/retro-development.md).
 
 M1.5 adds reusable `debugging`, `profiling`, `quality`, `security-dev`, and `reverse-engineering` modules. Plan one with `make module-plan MODULE=<name>`; see the five focused M1.5 documents under `docs/`.

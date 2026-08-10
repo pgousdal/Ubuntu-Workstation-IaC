@@ -1,5 +1,8 @@
 # Local artifacts
 
+M1.7 NetRunner and Moebius contracts require an authoritative user-supplied
+file and explicit SHA-256 before any mutation.
+
 M1.6 adds disabled typed references for Amiga NDK, Kickstart, and Workbench. They support optional SHA-256 checks and are never copied into Git or recorded in state.
 
 `files/local-apps/` and `files/godot-addons/` hold official, versioned artifacts

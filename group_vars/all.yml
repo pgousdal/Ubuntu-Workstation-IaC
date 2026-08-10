@@ -81,6 +81,7 @@ profile_roles:
   docker: [identity, base, docker]
   office: [identity, base, office]
   retro-developer: [identity, base, mise_runtime, toolchains, debugging, developer, retro, profiling, java, reverse_engineering, retro_debugging, amiga_dev, c64_dev, retro-developer]
+  bbs-developer: [identity, base, mise_runtime, toolchains, debugging, developer, networking, bbs_terminal, bbs_art, java, reverse_engineering, retro_debugging, bbs-developer]
 
 # Canonical list of selectable profiles (used by tests and documentation).
 selectable_profiles: "{{ profile_roles.keys() | list }}"
@@ -827,3 +828,119 @@ obs_plugins:
 # LosslessCut is not packaged for Ubuntu; opt-in local artifact only.
 install_losslesscut: false
 losslesscut_artifact_path: ""
+
+# ---------------------------------------------------------------------------
+# M1.7 BBS terminals and textmode art
+# ---------------------------------------------------------------------------
+# SyncTERM's official release source is reproducible by versioned archive. Its
+# publisher does not provide a detached SHA-256 file, so strict mode blocks
+# before download until an authoritative digest is configured. NetRunner is a
+# closed-source, freely distributed Mystic application whose Linux downloads
+# are mutable and lack a published checksum; it is therefore an honest typed
+# local-artifact contract, not an unofficial mirror.
+bbs_terminal_packages:
+  - git
+  - build-essential
+  - pkg-config
+  - libncurses-dev
+  - libssl-dev
+  - libsdl2-dev
+  - libsdl2-image-dev
+bbs_terminal_packages_optional: [libssh2-1-dev]
+bbs_tools:
+  syncterm:
+    enabled: true
+    required: true
+    version: "1.9rc4"
+    update: false
+    channel: pinned-source-build
+    upstream: https://gitlab.synchro.net/main/sbbs
+    revision: "8a7c110b1d7c044b8b30a2e24db12f78cb2a2082"
+    source_url: "https://gitlab.synchro.net/main/sbbs/-/archive/8a7c110b1d7c044b8b30a2e24db12f78cb2a2082/sbbs-8a7c110b1d7c044b8b30a2e24db12f78cb2a2082.tar.gz"
+    checksum: ""
+    checksum_source: not-applicable-pinned-git-commit
+    license: GPL-2.0-or-later
+    install_root: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/bbs-terminal/syncterm-{{ bbs_tools.syncterm.version }}"
+    command: syncterm
+    config_policy: preserve
+    platforms: {"24.04": supported-source-build, "26.04": supported-source-build}
+  netrunner:
+    enabled: false
+    required: false
+    version: "2.00-beta-21"
+    update: false
+    channel: local-artifact
+    upstream: https://mysticbbs.com/downloads.html
+    license: proprietary-freeware
+    artifact: ""
+    checksum: ""
+    install_root: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/bbs-terminal/netrunner-2.00-beta-21"
+    command: netrunner
+    blocker: "Upstream publishes mutable Linux archives without authoritative checksums or source; supply the official archive and SHA-256 explicitly."
+    config_policy: preserve
+    platforms: {"24.04": manual-local-artifact, "26.04": manual-local-artifact}
+
+bbs_art_packages: []
+bbs_art_packages_optional: []
+bbs_art_tools:
+  moebius:
+    enabled: false
+    required: false
+    version: "1.0.29"
+    update: false
+    channel: local-artifact
+    upstream: https://github.com/blocktronics/moebius
+    license: Apache-2.0
+    artifact: ""
+    checksum: ""
+    command: ""
+    blocker: "The authoritative Debian release asset has no published checksum; supply the upstream asset and SHA-256 explicitly."
+    config_policy: preserve
+    platforms: {"24.04": manual-local-artifact, "26.04": manual-local-artifact}
+  pablodraw:
+    enabled: false
+    required: false
+    version: "3.3.14-beta"
+    update: false
+    channel: manual-source
+    upstream: https://github.com/cwensley/pablodraw
+    license: MIT
+    command: ""
+    blocker: "Upstream publishes Linux/.NET 9 artifacts but no authoritative checksum; keep installation manual until an explicit digest is supplied."
+    runtime_owner: dotnet
+    config_policy: preserve
+    platforms: {"24.04": manual, "26.04": manual}
+  durdraw:
+    enabled: true
+    required: true
+    version: "0.29.0"
+    update: false
+    channel: uv-tool
+    upstream: https://github.com/durdraw/durdraw
+    license: BSD-3-Clause
+    package: durdraw
+    environment: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/bbs-art/durdraw"
+    command: durdraw
+    config_policy: preserve
+    platforms: {"24.04": supported, "26.04": supported}
+
+bbs_local_artifacts:
+  - {name: netrunner, module: bbs-terminal, enabled: false, required: false, filename: "", sha256: "", source: "https://mysticbbs.com/downloads.html", install_destination: "{{ bbs_tools.netrunner.install_root }}", extraction: archive, verification: existence-and-sha256}
+  - {name: moebius, module: bbs-art, enabled: false, required: false, filename: "", sha256: "", source: "https://github.com/blocktronics/moebius/releases/tag/1.0.29", install_destination: "", extraction: local-deb, verification: existence-and-sha256}
+
+bbs_capabilities:
+  formats:
+    # yes/no/manual means verified native support, absent support, or a manual
+    # compatibility workflow. Unknown claims are deliberately omitted.
+    Moebius: {ANSI: true, ASCII: true, CP437: true, SAUCE: true, XBin: true, PETSCII: false, ATASCII: false, RIP: false, Unicode: false, animation: false}
+    PabloDraw: {ANSI: true, ASCII: true, CP437: true, SAUCE: true, XBin: true, PETSCII: false, ATASCII: false, RIP: true, Unicode: false, animation: false}
+    Durdraw: {ANSI: true, ASCII: true, CP437: true, SAUCE: true, XBin: false, PETSCII: false, ATASCII: false, RIP: false, Unicode: true, animation: true}
+    SyncTERM: {ANSI: true, ASCII: true, CP437: true, SAUCE: false, XBin: false, PETSCII: true, ATASCII: true, RIP: true, Unicode: not-verified, animation: true}
+    NetRunner: {ANSI: true, ASCII: true, CP437: true, SAUCE: false, XBin: false, PETSCII: false, ATASCII: false, RIP: false, Unicode: not-verified, animation: not-verified}
+  protocols:
+    SyncTERM: {Telnet: true, RLogin: true, SSH: true, RAW_TCP: true, serial: true}
+    NetRunner: {Telnet: true, RLogin: true, SSH: true, RAW_TCP: not-verified, serial: not-verified}
+  transfers:
+    SyncTERM: {XModem: true, YModem: true, ZModem: true}
+    NetRunner: {XModem: false, YModem: false, ZModem: true}
+  dimensions: [80x25, 80x50, 40-column]
