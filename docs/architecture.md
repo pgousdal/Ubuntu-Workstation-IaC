@@ -145,3 +145,6 @@ They never install database servers natively. See `docs/docker.md`.
 URL/checksum policy). `scripts/release-readiness.sh` (`make release-readiness`)
 reports the 12 release gates. `scripts/tool_inventory.yml` is the single shared
 data source for doctor, verify, preflight, release-readiness, and the tests.
+M1.4 adds independent `cad`, `electronics`, and `fpga` capabilities. `rf-design`
+reuses `electronics` and `toolchains`; dependency resolution remains stable and
+identity-first.

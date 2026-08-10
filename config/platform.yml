@@ -28,7 +28,12 @@ package_audit:
        dosbox-x, scummvm, mame, pandoc, graphviz, plantuml, doxygen,
        wireshark, nmap, mtr, iperf3, libreoffice, myspell-nb, myspell-nn,
        obs-studio, handbrake, handbrake-cli, mkvtoolnix, mkvtoolnix-gui,
-       mediainfo, kdenlive, yt-dlp]
+       mediainfo, kdenlive, yt-dlp, freecad, openscad, solvespace, librecad,
+       kicad, kicad-libraries, kicad-packages3d, ngspice, gerbv, yosys,
+       nextpnr-ice40, nextpnr-ecp5, nextpnr-generic, iverilog, verilator,
+       gtkwave, ghdl, openfpgaloader]
+      # M1.4 audited with apt-cache policy in the release environments above.
+      # Qucs-S is absent from the supported archives and remains disabled.
     multiverse: [vice]
   unavailable: {"24.04": [], "26.04": []}
   renamed: {"24.04": {}, "26.04": {}}

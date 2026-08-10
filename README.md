@@ -233,3 +233,6 @@ its own — drift is reported by `make doctor` / `make verify`. Use `pinned` or
 ## License
 
 See [`LICENSE`](LICENSE).
+M1.4 engineering capabilities are available as `cad`, `electronics`, `fpga`,
+and `rf-design` modules. See `docs/modules.md`; SDR software is explicitly out
+of scope.

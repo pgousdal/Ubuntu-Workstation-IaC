@@ -120,3 +120,8 @@ make dry-run     # ansible-playbook --check --diff
 No. `.github/workflows/ci.yml` is static validation only: shell syntax, Ansible
 syntax, pytest, Compose `config`, and whitespace checks. It never provisions a
 desktop.
+# Engineering modules
+
+Optional SolveSpace, Qucs-S, FPGA programmer, and solver gaps are warnings.
+Use `make verify-module MODULE=<name>` for scoped diagnostics. Different KiCad
+or FreeCAD versions across supported Ubuntu releases are expected archive drift.

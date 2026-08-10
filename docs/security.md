@@ -53,3 +53,7 @@ installed silently or guessed from a mirror. See `docs/packages.md` and
 After provisioning, log out and log back in so the new groups and shell hooks
 take effect, then authenticate your CLIs. Until then the environment behaves as
 though some tools are missing.
+# Engineering safety
+
+M1.4 performs no FPGA programming, USB enumeration, GUI launch, user CAD/KiCad
+configuration mutation, or SDR installation. RF Python dependencies are isolated.

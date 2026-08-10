@@ -85,6 +85,26 @@ modules:
     modules: [docker-runtime, mise-runtime]
     roles: [devcontainers]
     description: Dev Container CLI on Docker with a mise-managed Node runtime
+  cad:
+    status: implemented
+    modules: [core]
+    roles: [cad]
+    description: Mechanical and parametric CAD from the Ubuntu archive
+  electronics:
+    status: implemented
+    modules: [core]
+    roles: [electronics]
+    description: KiCad PCB design and ngspice circuit simulation
+  fpga:
+    status: implemented
+    modules: [core]
+    roles: [fpga]
+    description: Ubuntu-packaged open FPGA synthesis and HDL simulation stack
+  rf-design:
+    status: implemented
+    modules: [electronics, toolchains]
+    roles: [rf_design]
+    description: Isolated scikit-rf analysis environment over electronics simulation
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

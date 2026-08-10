@@ -1,0 +1,7 @@
+---
+- name: Install CAD packages (required fail / optional warn)
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ cad_packages }}"
+    pm_optional: "{{ cad_packages_optional }}"

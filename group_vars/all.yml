@@ -409,6 +409,43 @@ install_terragrunt: false
 install_checkov: false
 devcontainers_enabled: true
 
+# M1.4 engineering modules. Ubuntu packages are the canonical CAD/electronics/
+# FPGA distribution: no PPA and no second, conflicting OSS CAD Suite payload.
+engineering_tools:
+  cad:
+    provenance: ubuntu-official-archive
+    platforms: {"24.04": supported, "26.04": supported}
+    packages:
+      required: [freecad, openscad]
+      optional: [solvespace, librecad]
+  electronics:
+    provenance: ubuntu-official-archive
+    platforms: {"24.04": supported, "26.04": supported}
+    packages:
+      required: [kicad, kicad-libraries, ngspice]
+      optional: [kicad-packages3d, gerbv]
+    qucs_s: {enabled: false, required: false, provenance: manual-official-upstream}
+  fpga:
+    distribution: ubuntu-archive
+    provenance: ubuntu-official-archive
+    platforms: {"24.04": supported, "26.04": supported}
+    packages:
+      required: [yosys, nextpnr-ice40, nextpnr-ecp5, iverilog, verilator, gtkwave, ghdl]
+      optional: [nextpnr-generic, openfpgaloader]
+  rf-design:
+    provenance: pypi-via-isolated-uv-environment
+    platforms: {"24.04": supported, "26.04": supported}
+    scikit_rf_version: "1.8.0"
+    environment: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/rf-design"
+    update: false
+
+cad_packages: [freecad, openscad]
+cad_packages_optional: [solvespace, librecad]
+electronics_packages: [kicad, kicad-libraries, ngspice]
+electronics_packages_optional: [kicad-packages3d, gerbv]
+fpga_packages: [yosys, nextpnr-ice40, nextpnr-ecp5, iverilog, verilator, gtkwave, ghdl]
+fpga_packages_optional: [nextpnr-generic, openfpgaloader]
+
 # ---------------------------------------------------------------------------
 # gamedev / flatpak profiles
 # ---------------------------------------------------------------------------

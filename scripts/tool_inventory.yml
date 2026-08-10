@@ -90,6 +90,25 @@ tools:
   - {name: terragrunt, category: optional, command: "terragrunt --version", known_paths: ["$HOME/.local/bin/terragrunt"], modules: [iac]}
   - {name: checkov, category: optional, command: "checkov --version", known_paths: ["$HOME/.local/bin/checkov"], modules: [iac]}
   - {name: devcontainer, category: required, command: "devcontainer --version", expected_version: "0.88.0", version_match: "^\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/devcontainer"], modules: [devcontainers]}
+  - {name: freecad, category: required, command: "freecad --version", modules: [cad]}
+  - {name: openscad, category: required, command: "openscad --version", modules: [cad]}
+  - {name: solvespace, category: optional, command: "solvespace --version", modules: [cad]}
+  - {name: librecad, category: optional, command: "dpkg-query -W -f='${Version}' librecad", modules: [cad]}
+  - {name: kicad, category: required, command: "kicad --version", modules: [electronics]}
+  - {name: ngspice, category: required, command: "ngspice --version", modules: [electronics]}
+  - {name: kicad-libraries, category: required, command: "dpkg-query -W -f='${Status}' kicad-libraries | grep -q 'install ok installed'", modules: [electronics]}
+  - {name: kicad-config, category: optional, command: "test -d \"$HOME/.config/kicad\"", modules: [electronics]}
+  - {name: qucs-s, category: optional, command: "qucs-s --version", modules: [electronics]}
+  - {name: yosys, category: required, command: "yosys -V", modules: [fpga]}
+  - {name: nextpnr-ice40, category: required, command: "nextpnr-ice40 --version", modules: [fpga]}
+  - {name: nextpnr-ecp5, category: required, command: "nextpnr-ecp5 --version", modules: [fpga]}
+  - {name: iverilog, category: required, command: "iverilog -V", modules: [fpga]}
+  - {name: verilator, category: required, command: "verilator --version", modules: [fpga]}
+  - {name: gtkwave, category: required, command: "gtkwave --version", modules: [fpga]}
+  - {name: ghdl, category: required, command: "ghdl --version", modules: [fpga]}
+  - {name: nextpnr-generic, category: optional, command: "nextpnr-generic --version", modules: [fpga]}
+  - {name: openFPGALoader, category: optional, command: "openFPGALoader --version", modules: [fpga]}
+  - {name: scikit-rf, category: required, command: "$HOME/.local/share/ubuntu-workstation-iac/rf-design/bin/python -c 'import skrf; print(skrf.__version__)'", expected_version: "1.8.0", version_match: "^[0-9][0-9.]*", known_paths: ["$HOME/.local/share/ubuntu-workstation-iac/rf-design/bin/python"], modules: [rf-design]}
   - {name: cmake, category: required, command: "cmake --version", profiles: [developer]}
   - {name: clang, category: required, command: "clang --version", profiles: [developer]}
   - {name: openocd, category: required, command: "openocd --version", profiles: [embedded]}

@@ -2076,6 +2076,10 @@ Docker capability. License acceptance and external mutations remain explicit.
 
 ### M1.4 — Engineering workstation
 
+Status: implemented using Ubuntu archive CAD/electronics/FPGA packages and an
+isolated uv-managed scikit-rf environment. Qucs-S remains optional/manual; no
+SDR payload or hardware programming is performed.
+
 - CAD
 - electronics
 - FPGA

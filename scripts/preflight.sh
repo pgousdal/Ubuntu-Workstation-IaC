@@ -125,7 +125,7 @@ for p in base developer ai office; do
     fail "PROFILE=$p failed to resolve"
   fi
 done
-for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers; do
+for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design; do
   if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
     ok "MODULE=$m resolves"
   else

@@ -119,3 +119,5 @@ Applications not available through an official channel are handled explicitly:
 - **Godot Mono (.NET)** (`GodotSharp`) is a community-maintained optional
   Flatpak; the .NET SDK integration is experimental and not guaranteed. A
   future `dotnet` role may provide the official SDK, but none is shipped today.
+M1.4 is exposed as reusable modules rather than new profiles. Apply with
+`make module MODULE=cad|electronics|fpga|rf-design`.

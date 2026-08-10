@@ -146,3 +146,8 @@ Architecture tests also preserve legacy `toolchains` state without rewriting
 it, verify fresh Go/Java closures include `mise-runtime`, and enforce one mise
 installer/activation owner. Rust readiness tests keep development warning mode
 separate from strict checksum completeness.
+# M1.4 fixtures
+
+Small ngspice, Verilog, VHDL, and scikit-rf fixtures are repository-owned and
+hardware-independent. Tests run only when their tools are already available;
+no GUI or programmer is launched.

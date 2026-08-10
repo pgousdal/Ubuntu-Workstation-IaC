@@ -1,0 +1,14 @@
+---
+- name: Assert the single FPGA distribution strategy
+  ansible.builtin.assert:
+    that:
+      - engineering_tools.fpga.distribution == 'ubuntu-archive'
+      - engineering_tools.fpga.provenance == 'ubuntu-official-archive'
+    fail_msg: "M1.4 supports one FPGA owner: the official Ubuntu archive."
+
+- name: Install FPGA synthesis and HDL packages
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ fpga_packages }}"
+    pm_optional: "{{ fpga_packages_optional }}"

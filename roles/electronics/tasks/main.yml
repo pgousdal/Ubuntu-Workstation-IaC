@@ -1,0 +1,12 @@
+---
+- name: Install electronics packages and official KiCad libraries
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ electronics_packages }}"
+    pm_optional: "{{ electronics_packages_optional }}"
+
+- name: Report the optional Qucs-S boundary
+  ansible.builtin.debug:
+    msg: "Qucs-S is disabled: no reliable common Ubuntu 24.04/26.04 archive channel was audited. ngspice remains the canonical simulator."
+  when: not engineering_tools.electronics.qucs_s.enabled

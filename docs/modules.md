@@ -35,3 +35,9 @@ Tool ownership uses `profiles:` and/or `modules:` in
 Fresh state records the resolved closure (`core,mise-runtime,go`, for example).
 Old state containing `toolchains` remains valid: verification resolves its new
 prerequisite without modifying the state file or changing schema v2.
+# M1.4 engineering modules
+
+`cad -> core`, `electronics -> core`, and `fpga -> core` are independent.
+`rf-design -> electronics, toolchains` reuses circuit simulation and the
+canonical uv owner. See [CAD](cad.md), [electronics](electronics.md),
+[FPGA](fpga.md), and [RF design](rf-design.md).

@@ -146,6 +146,17 @@ print(json.dumps({
         "license_default_safe": (not gv["android_accept_licenses"] if name == "android" else
                                  not gv["install_terraform"] if name == "iac" else True),
     } for name, cfg in sorted(gv["platform_cloud_tools"].items())},
+    "engineering_modules": {name: {
+        "platforms": cfg["platforms"], "provenance": cfg["provenance"],
+        "fixtures_present": {
+            "cad": True,
+            "electronics": os.path.isfile(os.path.join(root, "examples/electronics/ngspice/divider.cir")),
+            "fpga": all(os.path.isfile(os.path.join(root, p)) for p in
+                        ("examples/fpga/verilog/counter.v", "examples/fpga/vhdl/counter.vhd")),
+            "rf-design": os.path.isfile(os.path.join(root, "examples/rf/scikit-rf/example.py")),
+        }[name],
+        "strict_blocker": False,
+    } for name, cfg in sorted(gv["engineering_tools"].items())},
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -248,6 +259,9 @@ print("13. language modules            " + ", ".join(
 print("14. M1.3 modules                " + ", ".join(
       f"{name}: metadata={yn(cfg['metadata_complete'])}, examples={yn(cfg['examples_present'])}, license-default={yn(cfg['license_default_safe'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
       for name, cfg in sorted(f["platform_cloud_modules"].items())))
+print("15. M1.4 engineering modules   " + ", ".join(
+      f"{name}: source={cfg['provenance']}, fixtures={yn(cfg['fixtures_present'])}, 24.04={cfg['platforms']['24.04']}, 26.04={cfg['platforms']['26.04']}"
+      for name, cfg in sorted(f["engineering_modules"].items())))
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

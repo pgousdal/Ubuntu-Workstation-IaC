@@ -68,3 +68,5 @@
 - M1.3 roles remain client/tooling only: no Android license acceptance by
   default, kubeconfig mutation, cluster creation, IaC execution, credential
   configuration, or automatic Dev Container builds.
+- M1.4 engineering modules must remain SDR-free; FPGA provisioning and checks
+  install tools only and never enumerate or program hardware.

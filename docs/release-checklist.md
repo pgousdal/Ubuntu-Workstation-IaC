@@ -87,3 +87,5 @@ static gates).
       `CHECKSUM_POLICY_OVERRIDE=strict-fail make release-readiness`.
 - [ ] `mise-runtime` is the sole mise installer/activation owner; Go and Java
       plans do not include the legacy `toolchains` payload.
+- Confirm all four M1.4 module plans, fixtures, Ubuntu package audit, isolated
+  scikit-rf environment metadata, and the no-SDR/no-programming guards.

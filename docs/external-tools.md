@@ -103,3 +103,8 @@ M1.2 adds the staged official rustup-init executable to this policy. Mise owns
 Go/Java/Maven/Gradle downloads and delegates integrity verification to its
 upstream-aware backends. .NET is an Ubuntu archive package, not a direct
 artifact or Microsoft APT repository.
+# M1.4
+
+M1.4 adds no external archive. The FPGA stack deliberately uses Ubuntu packages
+instead of OSS CAD Suite until a pinned official artifact and checksum can pass
+strict readiness without creating duplicate ownership.

@@ -1,0 +1,32 @@
+---
+- name: Check the isolated scikit-rf environment
+  ansible.builtin.command:
+    argv: ["{{ engineering_tools['rf-design'].environment }}/bin/python", -c, "import skrf; print(skrf.__version__)"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+  failed_when: false
+  register: skrf_existing
+
+- name: Create the dedicated RF Python environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", venv, "{{ engineering_tools['rf-design'].environment }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  when: skrf_existing.rc != 0
+
+- name: Install pinned scikit-rf into the dedicated environment
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/uv", pip, install, --python, "{{ engineering_tools['rf-design'].environment }}/bin/python", "scikit-rf=={{ engineering_tools['rf-design'].scikit_rf_version }}"]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  when: >-
+    skrf_existing.rc != 0 or engineering_tools['rf-design'].update or
+    (external_tool_version_mode in ['pinned', 'upgrade'] and
+     engineering_tools['rf-design'].scikit_rf_version not in (skrf_existing.stdout | default('')))

@@ -257,3 +257,7 @@ scaffold. No new general software scope was added.
   privilege escalation available); syntax checks and static validation pass.
 - Only Ubuntu amd64 is validated; arm64 is best-effort for uv/mise.
 - OBS third-party plugins and LosslessCut remain opt-in local artifacts.
+## M1.4
+
+- Added CAD, electronics, FPGA, and RF-design modules with scoped verification,
+  package audits, safe examples, and explicit SDR/programming exclusions.

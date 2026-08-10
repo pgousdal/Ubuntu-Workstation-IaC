@@ -37,3 +37,9 @@ M1.2 audit: rustup, mise Go, and mise Temurin/Maven/Gradle use Linux amd64
 artifacts independent of the Ubuntu codename. .NET 10 is in the built-in
 Canonical archive on both 24.04 and 26.04; Microsoft documents that its own
 package feed is not the Ubuntu channel. See `config/platform.yml`.
+# M1.4 audit note
+
+CAD, electronics, and FPGA packages are audited per release in
+`config/platform.yml`. Ubuntu 24.04 and 26.04 may ship different application
+major versions. This project claims archive availability, not upstream Ubuntu
+certification. Qucs-S is not treated as available on both releases.

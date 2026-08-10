@@ -584,6 +584,7 @@ def test_versioned_routes_are_pinned_and_match():
         for tool in data["platform_cloud_tools"][owner]["tools"]:
             expected[tool["command"]] = tool["version"]
     expected["devcontainer"] = data["platform_cloud_tools"]["devcontainers"]["version"]
+    expected["scikit-rf"] = data["engineering_tools"]["rf-design"]["scikit_rf_version"]
     for t in tool_inventory_data()["tools"]:
         if "expected_version" in t:
             assert t["name"] in expected, f"versioned tool {t['name']} has no pin in group_vars"

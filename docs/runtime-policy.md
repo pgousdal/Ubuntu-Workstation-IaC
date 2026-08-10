@@ -30,3 +30,7 @@ executes user projects. No global `JAVA_HOME` is hardcoded.
 checksum/version policy, user directories, and one managed activation block.
 It owns no runtime payload. `toolchains` supplies the legacy uv/Python/Node
 layer; Go and Java can therefore reuse mise without installing that layer.
+# RF Python isolation
+
+The RF module uses a dedicated uv virtual environment. It never invokes system
+pip or modifies Ubuntu's Python installation.
