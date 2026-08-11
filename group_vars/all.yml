@@ -188,11 +188,11 @@ external_checksums_required: false
 # command is already available and matches the pinned version (see
 # external_tool_version_mode above for exactly when reconciliation happens).
 uv_version: "0.12.2"
-uv_checksum: ""            # optional "sha256:hex" (or bare hex); empty is allowed under checksum_policy
+uv_checksum: "sha256:d66e96b5f1ca3b99806eee283a8125d33a0bd669e6e6d9bc4ab7ffda63c41bf4"
 uv_install_url: "https://github.com/astral-sh/uv/releases/download/{{ uv_version }}/uv-{{ uv_arch }}-unknown-linux-gnu.tar.gz"
 
 mise_version: "2026.8.2"
-mise_checksum: ""          # optional; see checksum_policy
+mise_checksum: "sha256:febda574ac4e036bf91e1ef9d33ec5e24dbfad6839eb0defa6abc12125186b74"
 mise_install_url: "https://github.com/jdx/mise/releases/download/v{{ mise_version }}/mise-v{{ mise_version }}-linux-{{ mise_arch }}.tar.gz"
 
 # Node.js version installed through mise. Pin a full LTS version for
@@ -215,7 +215,7 @@ language_runtimes:
     set_default: true
     update: false
     installer_url: "https://static.rust-lang.org/rustup/dist/{{ rustup_target }}/rustup-init"
-    installer_checksum: ""
+    installer_checksum: "sha256:4acc9acc76d5079515b46346a485974457b5a79893cfb01112423c89aeb5aa10"
     checksum_source: "official-rust-distribution-metadata"
     provenance: official-rust-static
     platforms: {"24.04": supported, "26.04": supported}
@@ -354,11 +354,11 @@ platform_cloud_tools:
     provenance: official-upstream-releases
     platforms: {"24.04": supported-os-independent-artifacts, "26.04": supported-os-independent-artifacts}
     tools:
-      - {name: kubectl, command: kubectl, version: "1.36.0", version_args: [version, --client], checksum: "", url: "https://dl.k8s.io/release/v1.36.0/bin/linux/amd64/kubectl", archive: false, required: true, enabled: true}
+      - {name: kubectl, command: kubectl, version: "1.36.0", version_args: [version, --client], integrity_method: sha256, checksum: "sha256:123d8c8844f46b1244c547fffb3c17180c0c26dac9890589fe7e67763298748e", url: "https://dl.k8s.io/release/v1.36.0/bin/linux/amd64/kubectl", archive: false, required: true, enabled: true}
       - {name: helm, command: helm, version: "4.2.0", checksum: "sha256:97dbeb971be4ac4b27e3839976d9564c0fb35c6f3b1da89dd1e292d236af4096", url: "https://get.helm.sh/helm-v4.2.0-linux-amd64.tar.gz", archive: true, member: "linux-amd64/helm", required: true, enabled: true}
-      - {name: k9s, command: k9s, version: "0.50.18", checksum: "", url: "https://github.com/derailed/k9s/releases/download/v0.50.18/k9s_Linux_amd64.tar.gz", archive: true, member: k9s, required: true, enabled: true}
-      - {name: kubectx, command: kubectx, version: "0.9.5", version_args: [--help], checksum: "", url: "https://github.com/ahmetb/kubectx/archive/refs/tags/v0.9.5.tar.gz", archive: true, member: kubectx, required: true, enabled: true}
-      - {name: kubens, command: kubens, version: "0.9.5", version_args: [--help], checksum: "", url: "https://github.com/ahmetb/kubectx/archive/refs/tags/v0.9.5.tar.gz", archive: true, member: kubens, required: true, enabled: true}
+      - {name: k9s, command: k9s, version: "0.50.18", checksum: "sha256:0b697ed4aa80997f7de4deeed6f1fba73df191b28bf691b1f28d2f45fa2a9e9b", url: "https://github.com/derailed/k9s/releases/download/v0.50.18/k9s_Linux_amd64.tar.gz", archive: true, member: k9s, required: true, enabled: true}
+      - {name: kubectx, command: kubectx, version: "0.9.5", version_args: [--help], integrity_method: immutable-source-build, checksum: "", url: "https://github.com/ahmetb/kubectx.git", immutable_revision: "92e5b5f43b94b06bc38b0fbde1ee51e00079c39c", archive: false, member: kubectx, required: true, enabled: true}
+      - {name: kubens, command: kubens, version: "0.9.5", version_args: [--help], integrity_method: immutable-source-build, checksum: "", url: "https://github.com/ahmetb/kubectx.git", immutable_revision: "92e5b5f43b94b06bc38b0fbde1ee51e00079c39c", archive: false, member: kubens, required: true, enabled: true}
       - {name: stern, command: stern, version: "1.33.1", checksum: "", url: "https://github.com/stern/stern/releases/download/v1.33.1/stern_1.33.1_linux_amd64.tar.gz", archive: true, member: stern, required: false, enabled: true}
       - {name: kind, command: kind, version: "0.29.0", checksum: "", url: "https://kind.sigs.k8s.io/dl/v0.29.0/kind-linux-amd64", archive: false, required: false, enabled: false}
       - {name: minikube, command: minikube, version: "1.36.0", checksum: "", url: "https://github.com/kubernetes/minikube/releases/download/v1.36.0/minikube-linux-amd64", archive: false, required: false, enabled: false}
@@ -369,9 +369,9 @@ platform_cloud_tools:
     provenance: official-upstream-releases
     platforms: {"24.04": supported-os-independent-artifacts, "26.04": supported-os-independent-artifacts}
     tools:
-      - {name: opentofu, command: tofu, version: "1.12.1", version_args: [version], checksum: "", url: "https://github.com/opentofu/opentofu/releases/download/v1.12.1/tofu_1.12.1_linux_amd64.zip", archive: true, member: tofu, required: true, enabled: true, license_sensitive: false}
-      - {name: tflint, command: tflint, version: "0.59.1", checksum: "", url: "https://github.com/terraform-linters/tflint/releases/download/v0.59.1/tflint_linux_amd64.zip", archive: true, member: tflint, required: true, enabled: true, license_sensitive: false}
-      - {name: terraform-docs, command: terraform-docs, version: "0.20.0", checksum: "", url: "https://github.com/terraform-docs/terraform-docs/releases/download/v0.20.0/terraform-docs-v0.20.0-linux-amd64.tar.gz", archive: true, member: terraform-docs, required: true, enabled: true, license_sensitive: false}
+      - {name: opentofu, command: tofu, version: "1.12.1", version_args: [version], checksum: "sha256:1fc9af962e3632b7cd0ba27076cd9f1ced177567defe9e331ac37f5a40468575", url: "https://github.com/opentofu/opentofu/releases/download/v1.12.1/tofu_1.12.1_linux_amd64.zip", archive: true, member: tofu, required: true, enabled: true, license_sensitive: false}
+      - {name: tflint, command: tflint, version: "0.59.1", checksum: "sha256:6108d84282292f11d793dc8038ce08fbc629dcd25324d6f13c63d8100b52e01f", url: "https://github.com/terraform-linters/tflint/releases/download/v0.59.1/tflint_linux_amd64.zip", archive: true, member: tflint, required: true, enabled: true, license_sensitive: false}
+      - {name: terraform-docs, command: terraform-docs, version: "0.20.0", checksum: "sha256:34ae01772412bb11474e6718ea62113e38ff5964ee570a98c69fafe3a6dff286", url: "https://github.com/terraform-docs/terraform-docs/releases/download/v0.20.0/terraform-docs-v0.20.0-linux-amd64.tar.gz", archive: true, member: terraform-docs, required: true, enabled: true, license_sensitive: false}
       - {name: terraform, command: terraform, version: "1.14.5", version_args: [version], checksum: "", url: "https://releases.hashicorp.com/terraform/1.14.5/terraform_1.14.5_linux_amd64.zip", archive: true, member: terraform, required: false, enabled: false, license_sensitive: true}
       - {name: packer, command: packer, version: "1.15.0", version_args: [version], checksum: "", url: "https://releases.hashicorp.com/packer/1.15.0/packer_1.15.0_linux_amd64.zip", archive: true, member: packer, required: false, enabled: false, license_sensitive: true}
       - {name: terragrunt, command: terragrunt, version: "0.93.1", checksum: "", url: "https://github.com/gruntwork-io/terragrunt/releases/download/v0.93.1/terragrunt_linux_amd64", archive: false, required: false, enabled: false, license_sensitive: false}
@@ -477,8 +477,8 @@ analysis_tools:
     markdownlint_package: markdownlint-cli2
     markdownlint_update: false
     tools:
-      - {name: actionlint, command: actionlint, version: "1.7.7", checksum: "", url: "https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_x86_64.tar.gz", archive: true, member: actionlint, required: true, enabled: true}
-      - {name: hadolint, command: hadolint, version: "2.12.0", checksum: "", url: "https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64", archive: false, required: true, enabled: true}
+      - {name: actionlint, command: actionlint, version: "1.7.7", checksum: "sha256:023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757", url: "https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz", archive: true, member: actionlint, required: true, enabled: true}
+      - {name: hadolint, command: hadolint, version: "2.12.0", checksum: "sha256:56de6d5e5ec427e17b74fa48d51271c7fc0d61244bf5c90e828aab8362d55010", url: "https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64", archive: false, required: true, enabled: true}
   security-dev:
     provenance: official-versioned-upstream-releases-and-isolated-uv
     platforms: {"24.04": supported, "26.04": supported-os-independent-artifacts}
@@ -486,11 +486,11 @@ analysis_tools:
     semgrep_version: "1.136.0"
     update: false
     tools:
-      - {name: gitleaks, command: gitleaks, version: "8.28.0", checksum: "", url: "https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz", archive: true, member: gitleaks, required: true, enabled: true}
-      - {name: trivy, command: trivy, version: "0.65.0", checksum: "", url: "https://github.com/aquasecurity/trivy/releases/download/v0.65.0/trivy_0.65.0_Linux-64bit.tar.gz", archive: true, member: trivy, required: true, enabled: true}
-      - {name: syft, command: syft, version: "1.31.0", checksum: "", url: "https://github.com/anchore/syft/releases/download/v1.31.0/syft_1.31.0_linux_amd64.tar.gz", archive: true, member: syft, required: true, enabled: true}
-      - {name: grype, command: grype, version: "0.99.1", checksum: "", url: "https://github.com/anchore/grype/releases/download/v0.99.1/grype_0.99.1_linux_amd64.tar.gz", archive: true, member: grype, required: true, enabled: true}
-      - {name: cosign, command: cosign, version: "2.6.0", checksum: "", url: "https://github.com/sigstore/cosign/releases/download/v2.6.0/cosign-linux-amd64", archive: false, required: true, enabled: true}
+      - {name: gitleaks, command: gitleaks, version: "8.28.0", checksum: "sha256:a65b5253807a68ac0cafa4414031fd740aeb55f54fb7e55f386acb52e6a840eb", url: "https://github.com/gitleaks/gitleaks/releases/download/v8.28.0/gitleaks_8.28.0_linux_x64.tar.gz", archive: true, member: gitleaks, required: true, enabled: true}
+      - {name: trivy, command: trivy, version: "0.70.0", checksum: "sha256:8b4376d5d6befe5c24d503f10ff136d9e0c49f9127a4279fd110b727929a5aa9", url: "https://github.com/aquasecurity/trivy/releases/download/v0.70.0/trivy_0.70.0_Linux-64bit.tar.gz", archive: true, member: trivy, required: true, enabled: true}
+      - {name: syft, command: syft, version: "1.31.0", checksum: "sha256:aa60fbe2a32453e7dea991c9c5c616ae1fff0c51e910419ae53bc6555bfd2ce2", url: "https://github.com/anchore/syft/releases/download/v1.31.0/syft_1.31.0_linux_amd64.tar.gz", archive: true, member: syft, required: true, enabled: true}
+      - {name: grype, command: grype, version: "0.99.1", checksum: "sha256:7fde4d45fe097daa2554078cd9e81faa43e51266a888337f5446c1ffc42d451f", url: "https://github.com/anchore/grype/releases/download/v0.99.1/grype_0.99.1_linux_amd64.tar.gz", archive: true, member: grype, required: true, enabled: true}
+      - {name: cosign, command: cosign, version: "2.6.0", checksum: "sha256:ea5c65f99425d6cfbb5c4b5de5dac035f14d09131c1a0ea7c7fc32eab39364f9", url: "https://github.com/sigstore/cosign/releases/download/v2.6.0/cosign-linux-amd64", archive: false, required: true, enabled: true}
   reverse-engineering:
     provenance: ubuntu-official-archive-and-isolated-uv
     platforms: {"24.04": supported, "26.04": supported-with-optional-package-gaps}

@@ -6,7 +6,12 @@
     name: checksum_policy
   vars:
     cp_tools:
-      - {name: "{{ eb_tool.name }}", version: "{{ eb_tool.version }}", checksum: "{{ eb_tool.checksum }}", url: "{{ eb_tool.url }}"}
+      - name: "{{ eb_tool.name }}"
+        version: "{{ eb_tool.version }}"
+        checksum: "{{ eb_tool.checksum }}"
+        url: "{{ eb_tool.url }}"
+        integrity_method: "{{ eb_tool.integrity_method | default('sha256') }}"
+        immutable_revision: "{{ eb_tool.immutable_revision | default('') }}"
 
 - name: Check existing {{ eb_tool.command }}
   ansible.builtin.command:
@@ -41,6 +46,17 @@
   become: true
   when: eb_install_needed
 
+- name: Check out immutable source for {{ eb_tool.name }}
+  ansible.builtin.git:
+    repo: "{{ eb_tool.url }}"
+    dest: "{{ workstation_home }}/.local/share/devstation/{{ eb_owner }}/{{ eb_tool.name }}-{{ eb_tool.version }}"
+    version: "{{ eb_tool.immutable_revision }}"
+    recursive: false
+    update: false
+  become: true
+  become_user: "{{ workstation_user }}"
+  when: eb_install_needed and eb_tool.integrity_method | default('sha256') == 'immutable-source-build'
+
 - name: Download pinned official {{ eb_tool.name }} artifact
   ansible.builtin.get_url:
     url: "{{ eb_tool.url }}"
@@ -51,7 +67,7 @@
     mode: "{{ '0644' if eb_tool.archive else '0755' }}"
   become: true
   become_user: "{{ workstation_user }}"
-  when: eb_install_needed
+  when: eb_install_needed and eb_tool.integrity_method | default('sha256') == 'sha256'
 
 - name: Extract {{ eb_tool.name }} archive
   ansible.builtin.unarchive:
@@ -62,7 +78,7 @@
     group: "{{ workstation_user }}"
   become: true
   become_user: "{{ workstation_user }}"
-  when: eb_install_needed and eb_tool.archive
+  when: eb_install_needed and eb_tool.integrity_method | default('sha256') == 'sha256' and eb_tool.archive
 
 - name: Locate {{ eb_tool.name }} executable
   ansible.builtin.find:
@@ -73,7 +89,7 @@
   become: true
   become_user: "{{ workstation_user }}"
   register: eb_members
-  when: eb_install_needed and eb_tool.archive
+  when: eb_install_needed and (eb_tool.archive or eb_tool.integrity_method | default('sha256') == 'immutable-source-build')
 
 - name: Install extracted {{ eb_tool.command }} in user bin
   ansible.builtin.copy:
@@ -84,7 +100,7 @@
     group: "{{ workstation_user }}"
     mode: "0755"
   become: true
-  when: eb_install_needed and eb_tool.archive
+  when: eb_install_needed and (eb_tool.archive or eb_tool.integrity_method | default('sha256') == 'immutable-source-build')
 
 - name: Install direct {{ eb_tool.command }} artifact in user bin
   ansible.builtin.copy:
@@ -95,4 +111,4 @@
     group: "{{ workstation_user }}"
     mode: "0755"
   become: true
-  when: eb_install_needed and not eb_tool.archive
+  when: eb_install_needed and eb_tool.integrity_method | default('sha256') == 'sha256' and not eb_tool.archive

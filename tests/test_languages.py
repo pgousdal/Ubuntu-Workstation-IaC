@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import os
+import re
 import subprocess
 
 import yaml
@@ -45,30 +46,29 @@ def test_mise_runtime_is_the_single_shared_mise_owner_and_implementation():
 
 def test_rust_checksum_readiness_is_explicit_and_authoritative():
     rust = data()["language_runtimes"]["rust"]
-    assert rust["installer_checksum"] == ""
+    assert re.fullmatch(r"sha256:[0-9a-f]{64}", rust["installer_checksum"])
     assert rust["installer_url"].startswith("https://static.rust-lang.org/rustup/dist/")
     assert rust["checksum_source"] == "official-rust-distribution-metadata"
     readiness = (ROOT / "scripts/release-readiness.sh").read_text(encoding="utf-8")
     assert '"strict_release_ready": bool(rust_checksum)' in readiness
-    assert "BLOCKER under strict policy" in readiness
 
 
-def test_strict_release_readiness_blocks_missing_rust_checksum():
+def test_strict_release_readiness_accepts_authoritative_rust_checksum():
     env = os.environ.copy()
     env["CHECKSUM_POLICY_OVERRIDE"] = "strict-fail"
     result = subprocess.run(
         ["bash", str(ROOT / "scripts/release-readiness.sh"), "--json"],
         capture_output=True, text=True, env=env, check=False)
     payload = json.loads(result.stdout)
-    assert result.returncode != 0
+    assert result.returncode == 0
     assert payload["rust_readiness"] == {
         "implementation_ready": True,
-        "development_install_ready": False,
-        "strict_release_ready": False,
+        "development_install_ready": True,
+        "strict_release_ready": True,
         "checksum_source": "official-rust-distribution-metadata",
-        "checksum_missing": True,
+        "checksum_missing": False,
     }
-    assert "missing checksums under strict policy" in payload["blockers"]
+    assert "missing checksums under strict policy" not in payload["blockers"]
 
 
 def test_rust_uses_staged_rustup_and_user_scoped_cargo():

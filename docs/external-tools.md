@@ -10,12 +10,25 @@ local artifacts where checksums are unpublished; PabloDraw remains manual.
 
 Amiga GCC is pinned by immutable authoritative Git revision. VBCC/VASM/VLINK are restricted local-artifact channels and are disabled by default.
 
-M1.5 binaries use pinned official release URLs through `external_binary`. Checksums are never fabricated: strict policy fails before download and release readiness enumerates missing official SHA-256 values.
+M1.10.1 closes required direct-artifact integrity through official manifests,
+sidecars, signed manifests, and one exact immutable source revision. The
+canonical evidence and URLs are in `config/external_artifacts.yml`; ordinary CI
+runs `python3 scripts/external_integrity.py validate` without contacting upstream.
+
+| Artifact | Integrity method | Strict |
+|---|---|---|
+| actionlint, gitleaks, hadolint, k9s, kubectl, terraform-docs, uv, rustup-init | official SHA-256 | yes |
+| cosign, grype, mise, OpenTofu, Syft, TFLint, Trivy | signed upstream checksum metadata | yes |
+| kubectx / kubens | immutable upstream commit | yes |
+
+The install path always enforces the configured SHA-256 before extraction or
+copy. kubectx/kubens are checked out from the exact commit behind v0.9.5 with
+submodules disabled; they are shell programs and require no dependency fetch or
+build step.
 
 M1.3 pins upstream artifacts in `platform_cloud_tools` in
-`group_vars/all.yml`. Google command-line tools and Helm carry published
-SHA-256 values; other absent hashes warn in development and fail before
-download under strict policy. npm registry integrity is documented separately.
+`group_vars/all.yml`. Every required Kubernetes and IaC direct artifact now has
+strict integrity metadata. Optional tools may remain explicit optional blockers.
 
 Tools installed from vendors who do not ship a stable Ubuntu package are
 managed by **pinned** versions with an explicit update toggle. Every external
@@ -47,7 +60,7 @@ For each external channel you must have:
 
 ## Checksum policy
 
-Each `*_checksum` variable is empty by default. Values may be a bare
+Checksum values may be a bare
 `sha256` hex digest or already prefixed as `sha256:hex`; both are accepted and
 normalized to `sha256:hex` before `get_url` runs.
 
@@ -64,12 +77,9 @@ Never invent a checksum: add the real `sha256:hex` from the official release
 page for the pinned version. `make preflight` validates the checksum policy and
 that every external URL is an official `github.com` release.
 
-**Release policy:** `make release-readiness` reports which required checksums
-are still empty (item 5). Under the default `dev-warn` mode a missing checksum
-is reported but does **not** block ordinary development; before tagging a
-release, set `checksum_policy: strict-fail` (or `external_checksums_required:
-true`) and fill in the official `sha256:hex` for every external channel, which
-`release-readiness` then gates on.
+**Release policy:** `make release-readiness` and `make m110-audit-strict`
+validate evidence semantics, not only non-empty strings. Required blockers are
+zero. Optional disabled/manual artifacts remain honestly non-strict.
 
 ## Channels
 

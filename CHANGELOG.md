@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — M1.10.1
+
+- Closed all 16 required external-artifact integrity blockers with official
+  checksums, signed checksum metadata, or exact immutable source provenance.
+- Corrected the actionlint amd64 asset name and moved Trivy from the unavailable
+  v0.65.0 endpoint to the official signed v0.70.0 release.
+- Added semantic offline ledger validation, optional read-only live metadata
+  verification, strict CI coverage, and the honest
+  `COMPLETE_WITH_MANUAL_RUNTIME_VALIDATION` M1 classification.
+
 ## Unreleased — M1.10
 
 - Added repository-wide architecture/ownership/provenance consistency evidence,

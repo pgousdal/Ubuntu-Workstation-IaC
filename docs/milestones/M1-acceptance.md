@@ -27,7 +27,7 @@ without rewriting that intent.
 ## Readiness distinctions
 
 - [x] `development_ready` — source/configuration/platform gates can pass on an unprovisioned host.
-- [ ] `strict_source_release_ready` — required authoritative hashes listed by `make m110-audit-strict` remain blockers.
+- [x] `strict_source_release_ready` — all required external artifacts have authenticated official checksum or immutable-source provenance; `make m110-audit-strict` reports zero blockers.
 - [ ] `runtime_validation_complete` — GUI, hardware, VirtualBox boot, legal emulator runtimes and real-host idempotence remain manual.
 - [ ] `project_publication_ready` — intentionally project-, authentication-, staging- and approval-specific; never a workstation source claim.
 
@@ -39,6 +39,6 @@ integration-test`, `make check-compose`, `make release-readiness`,
 plans, safe fixtures, and `git diff --check`. A skipped runtime check must remain
 unchecked and state why.
 
-M1 completion classification is `INCOMPLETE` while required strict-source
-checksum blockers remain. Once those are resolved from authoritative metadata,
-the expected classification is `COMPLETE_WITH_MANUAL_RUNTIME_VALIDATION`.
+M1 completion classification is `COMPLETE_WITH_MANUAL_RUNTIME_VALIDATION`.
+Source/configuration acceptance is complete; runtime and publication checks
+listed above remain explicitly incomplete and are not implied passes.

@@ -49,6 +49,11 @@ jobs:
       - name: Repository test suite (static validation only)
         run: pytest -q
 
+      - name: External artifact integrity ledger (offline)
+        run: |
+          python3 scripts/external_integrity.py validate
+          make m110-audit-strict
+
       - name: Target-release container integration
         env:
           UBUNTU_RELEASE: ${{ matrix.ubuntu_release }}

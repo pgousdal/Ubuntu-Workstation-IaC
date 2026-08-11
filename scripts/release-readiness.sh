@@ -38,7 +38,7 @@ ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DOCTOR_JSON="$(bash "$SCRIPT_DIR/doctor.sh" --json 2>/dev/null)"
 
 FACTS="$(python3 - "$ROOT" "$DOCTOR_JSON" <<'PY'
-import json, os, sys
+import json, os, re, sys
 root, doctor_json = sys.argv[1], sys.argv[2]
 gv = yaml = None
 import yaml
@@ -74,7 +74,7 @@ cs_tools = [
 ]
 cs_tools.append(("android-commandline-tools", gv["platform_cloud_tools"]["android"].get("commandline_tools_checksum", "")))
 for owner in ("kubernetes", "iac"):
-    cs_tools.extend((tool["name"], tool.get("checksum", "")) for tool in
+    cs_tools.extend((tool["name"], tool.get("checksum") or tool.get("immutable_revision", "")) for tool in
                     gv["platform_cloud_tools"][owner]["tools"] if tool.get("enabled"))
 for owner in ("quality", "security-dev"):
     cs_tools.extend((tool["name"], tool.get("checksum", "")) for tool in
@@ -87,7 +87,11 @@ for artifact in artifact_ledger["artifacts"]:
 strict_required_blockers = sorted(
     artifact["name"] for artifact in artifact_ledger["artifacts"]
     if artifact["enabled"] and artifact["required"]
-    and artifact["strict_source_release"] == "blocked")
+    and (artifact["strict_source_release"] != "ready" or
+         (artifact["integrity_method"] in ("sha256", "signed-checksum") and
+          not re.fullmatch(r"sha256:[0-9a-f]{64}", artifact["integrity"])) or
+         (artifact["integrity_method"] == "immutable-source-build" and
+          not re.fullmatch(r"[0-9a-f]{40}", artifact.get("immutable_revision", "")))))
 rust_checksum = gv["language_runtimes"]["rust"].get("installer_checksum", "")
 rust_readiness = {
     "implementation_ready": True,
@@ -269,6 +273,9 @@ print(json.dumps({
         "strict_source_release_ready": strict_source_release_ready,
         "runtime_validation_complete": runtime_validation_complete,
         "project_publication_ready": project_publication_ready,
+        "m1_status": ("COMPLETE_WITH_MANUAL_RUNTIME_VALIDATION"
+                      if strict_source_release_ready and not runtime_validation_complete
+                      else "INCOMPLETE"),
     },
     "runtime_blockers": runtime_blockers,
     "workstation_source_release_readiness": development_ready,
@@ -334,6 +341,7 @@ print(f"    development_ready           {yn(readiness['development_ready'])}")
 print(f"    strict_source_release_ready {yn(readiness['strict_source_release_ready'])}")
 print(f"    runtime_validation_complete {yn(readiness['runtime_validation_complete'])}")
 print(f"    project_publication_ready   {yn(readiness['project_publication_ready'])}")
+print(f"    M1 status                   {readiness['m1_status']}")
 sysinfo = f["platform"]
 print(f"1.  platform                    {sysinfo.get('distribution',sysinfo.get('id','?'))} {sysinfo.get('release','?')} ({sysinfo.get('architecture',sysinfo.get('arch','?'))}) "
       f"status={sysinfo.get('status','?')}")

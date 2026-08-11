@@ -21,3 +21,5 @@ or publication result.
 
 `runtime_validation_complete` therefore remains false for M1 source releases.
 This is an honest manual-validation limitation, not a source acceptance blocker.
+With strict external provenance closed, the M1 classification is
+`COMPLETE_WITH_MANUAL_RUNTIME_VALIDATION`; this does not change any row above.

@@ -20,7 +20,7 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
 .PHONY: help bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
-        compose-config syntax test integration-test preflight m110-audit m110-audit-strict release-readiness bbs-art-check bbs-art-info \
+        compose-config syntax test integration-test preflight m110-audit m110-audit-strict external-integrity release-readiness bbs-art-check bbs-art-info \
         workstation-backup-plan workstation-backup workstation-backup-verify workstation-restore-plan state-export \
         release-plan release-stage release-validate release-github-plan release-github-validate release-github-publish \
         release-aminet-plan release-aminet-validate release-aminet-publish release-itch-plan release-itch-validate \
@@ -150,6 +150,10 @@ m110-audit:
 ## m110-audit-strict: report and fail on required strict-source checksum blockers
 m110-audit-strict:
 	python3 scripts/m110_audit.py --strict
+
+## external-integrity: offline validation of canonical external provenance metadata
+external-integrity:
+	python3 scripts/external_integrity.py validate
 
 amiga-build amiga-test:
 	$(MAKE) -C $(AMIGA_PROJECT) all

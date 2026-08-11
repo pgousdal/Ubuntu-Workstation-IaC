@@ -1,0 +1,17 @@
+name: fixture-source
+owner: quality
+version: "1.0"
+source_type: git
+source: https://example.invalid/project
+artifact: source-tree
+architectures: {all: source}
+url: https://example.invalid/project.git
+integrity_method: immutable-source-build
+integrity: git:0123456789abcdef0123456789abcdef01234567
+immutable_revision: 0123456789abcdef0123456789abcdef01234567
+authoritative_source: https://example.invalid/project/ref
+checksum_status: checksum_not_applicable
+required: true
+enabled: true
+strict_source_release: ready
+license: fixture

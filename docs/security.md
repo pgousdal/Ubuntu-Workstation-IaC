@@ -62,10 +62,11 @@ and treat any untrusted container as untrusted code. Disable by setting
 
 ## Installation provenance
 
-External installers (uv, mise, arduino-cli) are fetched over HTTPS with
-`get_url` from pinned official GitHub releases into a user-owned cache, with
-optional SHA-256 verification. Software is not piped from the internet into a
-shell, and nothing is downloaded from unofficial mirrors.
+Required external binaries are fetched over HTTPS from pinned official releases
+into a user-owned cache with mandatory configured SHA-256 verification before
+install. Signed upstream manifests are recorded where available. kubectx and
+kubens use an exact official commit with submodules disabled. No remote install
+script, `apt-key`, new APT repository, mirror, or fallback URL was introduced.
 
 ## Package and Flatpak availability
 

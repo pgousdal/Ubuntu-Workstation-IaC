@@ -1,0 +1,19 @@
+name: fixture-repository
+owner: quality
+version: "1.0"
+source_type: apt-repository
+source: https://packages.example.invalid
+artifact: fixture
+architectures: {x86_64: amd64}
+url: https://packages.example.invalid
+integrity_method: signed-apt-repository
+integrity: repository-signature
+authoritative_source: https://packages.example.invalid/docs
+repository: "deb [arch=amd64 signed-by=/usr/share/keyrings/fixture.gpg] https://packages.example.invalid stable main"
+repository_key: https://packages.example.invalid/key.gpg
+repository_key_fingerprint: ABCDEF0123456789ABCDEF0123456789ABCDEF01
+checksum_status: checksum_not_applicable
+required: true
+enabled: true
+strict_source_release: ready
+license: fixture

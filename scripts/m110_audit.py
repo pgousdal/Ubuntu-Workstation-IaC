@@ -9,6 +9,8 @@ from pathlib import Path
 
 import yaml
 
+from external_integrity import validate_ledger
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -21,17 +23,18 @@ def report() -> dict:
     platform = load("config/platform.yml")
     inventory = load("scripts/tool_inventory.yml")
     ledger = load("config/external_artifacts.yml")
+    ledger_errors = validate_ledger(ledger)
     modules = architecture["modules"]
     profiles = architecture["profiles"]
     artifacts = sorted(ledger["artifacts"], key=lambda item: item["name"])
     counts = {status: 0 for status in ledger["checksum_statuses"]}
     for artifact in artifacts:
         counts[artifact["checksum_status"]] += 1
-    strict_blockers = sorted(
+    strict_blockers = sorted({
         artifact["name"] for artifact in artifacts
         if artifact["enabled"] and artifact["required"]
-        and artifact["strict_source_release"] == "blocked"
-    )
+        and (artifact["strict_source_release"] != "ready" or artifact["name"] in ledger_errors)
+    })
     implemented = sorted(name for name, cfg in modules.items() if cfg["status"] == "implemented")
     role_backed = sorted(name for name in implemented if modules[name].get("roles"))
     composed = sorted(name for name in implemented if not modules[name].get("roles"))
@@ -55,6 +58,7 @@ def report() -> dict:
         "external_artifacts": {
             "counts": counts,
             "strict_required_blockers": strict_blockers,
+            "ledger_errors": ledger_errors,
             "records": artifacts,
         },
     }

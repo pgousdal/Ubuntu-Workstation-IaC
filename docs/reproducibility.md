@@ -20,7 +20,10 @@ every upstream package manager produces byte-identical installations forever.
   that limitation explicit instead of substituting a locally derived hash.
 - `checksum_policy: strict-fail` fails before download when a required direct
   artifact lacks configured integrity. `make m110-audit-strict` reports every
-  required blocker; hashes are never inferred or invented.
+  required blocker; hashes are never inferred or invented. M1.10.1 has zero
+  required blockers. `scripts/external_integrity.py` validates the ledger
+  offline and can optionally compare configured values with official upstream
+  metadata without downloading the binaries.
 
 Runtime reproducibility is also bounded by kernel modules, Secure Boot, GUI,
 hardware, legal emulator media, authentication, and remote services. See

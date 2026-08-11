@@ -4,7 +4,7 @@
 - [ ] `make check`, `make check-compose`, `make preflight`, and both-release `make integration-test` pass.
 - [ ] Every implemented profile/module plan passes; no plan mutates the host.
 - [ ] `make release-readiness` reports each readiness dimension independently.
-- [ ] `make m110-audit-strict` has no required checksum blocker; do not weaken policy.
+- [ ] `make external-integrity` and `make m110-audit-strict` report no required integrity blocker; do not weaken policy.
 - [ ] Acceptance, support, runtime evidence, reproducibility and changelog docs are current.
 - [ ] Secret, proprietary payload, ROM, VM-data, generated-junk, and hidden-publication scans pass.
 - [ ] Hardware/GUI/manual checks are recorded as manual or skipped, never passed by implication.
@@ -45,8 +45,7 @@ static gates).
       syntax).
 - [ ] `make release-readiness` reports development, strict-source, runtime and
       project-publication readiness independently. Its checksum section lists
-      which required external checksums are still missing — add official `sha256:hex`
-      values before a strict release.
+      required external integrity state; the M1.10.1 baseline is zero blockers.
 - [ ] `make verify` and `make verify-profile PROFILE=<sample>` scope correctly:
       components from unapplied profiles are reported `not_in_scope`, not failed.
 - [ ] No trailing blank lines / newline issues in text files
@@ -104,9 +103,8 @@ static gates).
 - [ ] All four `language_runtimes` entries have pins, provenance, platform
       support, inventory ownership, and a smoke fixture.
 - [ ] No SDKMAN, `@latest`, root Cargo/Go install, or remote installer pipe.
-- [ ] Rustup checksum is populated before enabling strict checksum policy.
-      Obtain it only from authoritative Rust distribution metadata for the
-      exact configured target URL and record it as `sha256:<64 hex>`.
+- [ ] Rustup checksum remains synchronized with authoritative Rust distribution
+      metadata for the exact configured target URL.
       Preview this gate without editing configuration with
       `CHECKSUM_POLICY_OVERRIDE=strict-fail make release-readiness`.
 - [ ] `mise-runtime` is the sole mise installer/activation owner; Go and Java

@@ -2,7 +2,7 @@
 # checksum_policy: shared external-installer checksum policy.
 #
 # Driven by a role-injected `cp_tools` list of typed entries:
-#   { name, version, checksum, url }
+#   { name, version, checksum, url, integrity_method?, immutable_revision? }
 # Behavior depends on `checksum_policy` (dev-warn | release-warn | strict-fail)
 # and `external_checksums_required` (bool):
 #   - strict-fail / external_checksums_required:true  fail BEFORE download when
@@ -25,11 +25,15 @@
 - name: Fail when a required checksum is missing (fail-before-extract)
   ansible.builtin.assert:
     that:
-      - item.checksum | length > 0
+      - >-
+        (item.integrity_method | default('sha256') == 'sha256' and item.checksum | length > 0) or
+        (item.integrity_method | default('sha256') == 'immutable-source-build' and
+         item.immutable_revision | default('') is match('^[0-9a-f]{40}$'))
     fail_msg: >-
-      External tool '{{ item.name }}' ({{ item.version }}) has no SHA-256 checksum
-      configured but checksum_policy is strict. Add a real 'sha256:hex' for the
-      pinned version from the official release page — never invent a checksum.
+      External tool '{{ item.name }}' ({{ item.version }}) lacks valid authenticated
+      integrity metadata for method '{{ item.integrity_method | default('sha256') }}'.
+      Configure an authoritative SHA-256 or exact immutable source revision before
+      download/checkout; never invent integrity metadata.
   loop: "{{ cp_tools }}"
   when: cp_enforce
 
@@ -37,7 +41,11 @@
   ansible.builtin.debug:
     msg: "External tool '{{ item.name }}' ({{ item.version }}) has no SHA-256 checksum; integrity is not verified. Set checksum_policy: strict-fail (or external_checksums_required: true) before releasing."
   loop: "{{ cp_tools }}"
-  when: (not cp_enforce) and (item.checksum | length == 0)
+  when: >-
+    (not cp_enforce) and
+    ((item.integrity_method | default('sha256') == 'sha256' and item.checksum | length == 0) or
+     (item.integrity_method | default('sha256') == 'immutable-source-build' and
+      not (item.immutable_revision | default('') is match('^[0-9a-f]{40}$'))))
 
 - name: Normalize external tool checksums to 'sha256:hex'
   ansible.builtin.set_fact:
