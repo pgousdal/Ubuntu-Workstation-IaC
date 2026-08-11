@@ -206,7 +206,7 @@ tools:
   - {name: release-helper, category: required, command: "workstation-release --help", known_paths: ["$HOME/.local/bin/workstation-release"], modules: [release-engineering]}
   - {name: aminet-readme, category: required, command: "aminet-readme --help", known_paths: ["$HOME/.local/bin/aminet-readme"], modules: [release-engineering]}
   - {name: lha-release, category: required, command: "lha 2>&1 | head -n1", modules: [release-engineering]}
-  - {name: butler, category: required, command: "butler version", known_paths: ["$HOME/.local/bin/butler"], modules: [release-engineering], reason: "official Broth stable selector is moving; detected version is reported honestly"}
+  - {name: butler, category: required, command: "butler version", expected_version: "15.30.0", version_match: "v?\\K[0-9][0-9.]*", known_paths: ["$HOME/.local/bin/butler"], modules: [release-engineering], reason: "exact official Broth version archive; authoritative checksum is not published"}
   - {name: release-project-config, category: required, command: "python3 scripts/release.py --project generic plan >/dev/null", modules: [release-engineering]}
 
 # Flatpak verification model. Mirrors the enriched *_flatpak_apps entries in

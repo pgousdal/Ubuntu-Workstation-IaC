@@ -9,6 +9,7 @@ jobs:
   static-validation:
     name: Static validation (Ubuntu ${{ matrix.ubuntu_release }})
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

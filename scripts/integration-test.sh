@@ -23,6 +23,7 @@ UBUNTU_RELEASE="${UBUNTU_RELEASE:-24.04}"
 case "$UBUNTU_RELEASE" in 24.04|26.04) ;; *) echo "ERROR: unsupported integration fixture: $UBUNTU_RELEASE" >&2; exit 2 ;; esac
 IMAGE="ubuntu:$UBUNTU_RELEASE"
 CONTAINER="devstation-integration-$RANDOM"
+PHASE_TIMEOUT="${INTEGRATION_PHASE_TIMEOUT:-900}"
 
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -37,15 +38,15 @@ fi
 echo ">>> Validating Compose projects (config only, nothing started)"
 for d in ai databases documentation testing web; do
   docker compose -f "$ROOT/compose/$d/compose.yml" config >/dev/null
-  echo "    compose/$d OK"
+  echo "    PASS compose/$d"
 done
 
 echo ">>> Starting throwaway Ubuntu $UBUNTU_RELEASE container ($IMAGE)"
-docker run --name "$CONTAINER" -d --workdir /repo \
+timeout "$PHASE_TIMEOUT" docker run --name "$CONTAINER" -d --workdir /repo \
   -v "$ROOT":/repo "$IMAGE" sleep infinity >/dev/null
 
 echo ">>> Installing ansible-core + pyyaml inside the container"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
@@ -55,10 +56,10 @@ docker exec "$CONTAINER" bash -lc '
   groupadd -g 2000 testuser
   useradd -m -u 2000 -g 2000 -s /bin/bash testuser
 ' >/dev/null
-echo "    bootstrap OK"
+echo "    PASS bootstrap"
 
 echo ">>> Running identity role resolution (as testuser)"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"
   cat > /tmp/identity_check.yml <<EOF
@@ -74,11 +75,11 @@ EOF
     -e workstation_user_override=testuser /tmp/identity_check.yml 2>&1 \
     | grep -q "Provisioning for user .testuser. with home .*/testuser" \
     || { echo "FAIL: identity did not resolve testuser home"; exit 1; }
-  echo "    identity OK"
+  echo "    PASS identity"
 '
 
 echo ">>> Managed package availability in the Ubuntu $UBUNTU_RELEASE archive"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   /opt/validation/bin/python3 - <<EOF
@@ -98,7 +99,7 @@ EOF
 ' > /tmp/managed_pkgs.$$ 2>/dev/null
 REQ="$(sed -n 1p /tmp/managed_pkgs.$$)"
 rm -f /tmp/managed_pkgs.$$
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
@@ -110,16 +111,16 @@ docker exec "$CONTAINER" bash -lc '
     fi
   done
   if [[ "$missing" -eq 0 ]]; then
-    echo "    all managed packages resolvable in the selected Ubuntu archive"
+    echo "    PASS all managed packages resolvable in the selected Ubuntu archive"
   else
     echo "FAIL: one or more managed packages are not available in the Ubuntu archive" >&2
     exit 1
   fi
 '
-echo ">>> Managed package archive availability OK"
+echo ">>> PASS managed package archive availability"
 
 echo ">>> Building redistributable C64 fixtures"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get install -y -qq cc65 64tass acme >/dev/null
@@ -129,22 +130,22 @@ docker exec "$CONTAINER" bash -lc '
     test -n "$(find "/repo/examples/c64/$project/build/bin" -type f -name "*.prg" -print -quit)"
     make -C "/repo/examples/c64/$project" clean >/dev/null
   done
-  echo "    C64 C/assembly fixtures OK"
+  echo "    PASS C64 C/assembly fixtures"
 '
 
 echo ">>> Building the redistributable LaTeX fixture"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get install -y -qq texlive texlive-latex-extra texlive-fonts-recommended texlive-bibtex-extra biber latexmk >/dev/null
   make -C /repo/examples/latex/basic-document clean all >/dev/null
   test -s /repo/examples/latex/basic-document/build/document.pdf
   make -C /repo/examples/latex/basic-document clean >/dev/null
-  echo "    LaTeX/Biber fixture OK"
+  echo "    PASS LaTeX/Biber fixture"
 '
 
 echo ">>> Exercising backup workflow against a fake home"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   fake=/tmp/m18-home
   mkdir -p "$fake/.local/state/ubuntu-workstation-iac"
@@ -153,11 +154,11 @@ docker exec "$CONTAINER" bash -lc '
   python3 /repo/scripts/workstation_backup.py --home "$fake" backup --dest /tmp/m18.tar.gz >/dev/null
   python3 /repo/scripts/workstation_backup.py verify --backup /tmp/m18.tar.gz >/dev/null
   python3 /repo/scripts/workstation_backup.py --home "$fake" restore-plan --backup /tmp/m18.tar.gz >/dev/null
-  echo "    backup plan/archive/verify/restore-plan OK"
+  echo "    PASS backup plan/archive/verify/restore-plan"
 '
 
 echo ">>> Profile-plan for every selectable profile"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"
   python3 - <<EOF
@@ -167,34 +168,41 @@ for p in d["profile_roles"]:
     print(p)
 EOF
 ' | while read -r profile; do
-  docker exec "$CONTAINER" bash -lc '
+  timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"
     ansible-playbook -i inventory/localhost.yml playbooks/profile_plan.yml \
       -e selected_profile='"$profile"' >/dev/null
-  ' && echo "    profile-plan $profile OK"
+  ' && echo "    PASS profile-plan $profile"
 done
 
 echo ">>> Syntax-checking every playbook inside the container"
-docker exec "$CONTAINER" bash -lc '
+timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"
   for pb in workstation profile profile_plan module module_plan verify; do
     ansible-playbook --syntax-check -i inventory/localhost.yml \
       playbooks/$pb.yml >/dev/null
   done
-  echo "    all playbook syntax OK"
+  echo "    PASS all playbook syntax"
 '
 
 echo ">>> Module-plan for implemented modules"
-for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering retro-debugging amiga-dev c64-dev virtualization latex workstation-backup; do
-  docker exec "$CONTAINER" bash -lc '
+while read -r module; do
+  timeout "$PHASE_TIMEOUT" docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"
     ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml \
       -e selected_module='"$module"' >/dev/null
   '
-  echo "    module-plan $module OK"
-done
+  echo "    PASS module-plan $module"
+done < <(python3 - <<'PY'
+import yaml
+data = yaml.safe_load(open("config/architecture.yml"))
+for name, config in sorted(data["modules"].items()):
+    if config["status"] == "implemented":
+        print(name)
+PY
+)
 
-echo ">>> Integration checks passed (no host changes made)."
+echo ">>> PASS integration checks (no host changes made)."

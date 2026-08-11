@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — M1.10
+
+- Added repository-wide architecture/ownership/provenance consistency evidence,
+  an external artifact checksum classification ledger, and strict blocker report.
+- Separated development, strict-source, runtime-validation, and project
+  publication readiness so an unprovisioned host cannot falsify source status.
+- Expanded all-module plan coverage, bounded integration phases, CI timeout
+  protection, recovery guidance, acceptance and support/runtime/reproducibility
+  matrices while preserving every M1 safety boundary.
+
 ## Unreleased — M1.9
 
 - Add canonical versions, contained staging, manifests/checksums, explicit

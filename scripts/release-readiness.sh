@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# release-readiness.sh - 12-point release readiness report.
+# release-readiness.sh - separated source, runtime, and publication readiness.
 #
 # Reports (never modifies anything):
 #   1.  platform (distro / release / arch vs supported policy)
@@ -44,6 +44,7 @@ gv = yaml = None
 import yaml
 gv = yaml.safe_load(open(os.path.join(root, "group_vars/all.yml")))
 platform_audit = yaml.safe_load(open(os.path.join(root, "config/platform.yml")))
+artifact_ledger = yaml.safe_load(open(os.path.join(root, "config/external_artifacts.yml")))
 doc = json.loads(doctor_json)
 
 checks = doc.get("checks", [])
@@ -80,6 +81,13 @@ for owner in ("quality", "security-dev"):
                     gv["analysis_tools"][owner]["tools"] if tool.get("enabled"))
 strict = cs_required or checksum_policy == "strict-fail"
 cs_missing = [name for name, cs in cs_tools if not cs]
+artifact_counts = {status: 0 for status in artifact_ledger["checksum_statuses"]}
+for artifact in artifact_ledger["artifacts"]:
+    artifact_counts[artifact["checksum_status"]] += 1
+strict_required_blockers = sorted(
+    artifact["name"] for artifact in artifact_ledger["artifacts"]
+    if artifact["enabled"] and artifact["required"]
+    and artifact["strict_source_release"] == "blocked")
 rust_checksum = gv["language_runtimes"]["rust"].get("installer_checksum", "")
 rust_readiness = {
     "implementation_ready": True,
@@ -137,7 +145,7 @@ try:
 except (OSError, ValueError, KeyError):
     release_projects = {}
 
-release_ready = True
+support_audit_ready = True
 blockers = []
 support_matrix = {}
 required_archive_packages = set()
@@ -155,11 +163,16 @@ for release in gv.get("supported_releases", []):
                                "required_gaps": required_gaps,
                                "optional_gaps": sorted(unavailable) + ["LDtk is optional and unavailable on Flathub"]}
     if not package_ok or not docker_ok:
-        release_ready = False; blockers.append(f"Ubuntu {release} support audit incomplete")
-if summ.get("missing_required", 0) > 0:
-    release_ready = False; blockers.append("missing required components")
-if strict and cs_missing:
-    release_ready = False; blockers.append("missing checksums under strict policy")
+        support_audit_ready = False; blockers.append(f"Ubuntu {release} support audit incomplete")
+development_ready = support_audit_ready
+strict_source_release_ready = support_audit_ready and not strict_required_blockers
+runtime_blockers = ([] if summ.get("missing_required", 0) == 0 else ["required tools absent on this host"])
+runtime_blockers += ["real host, GUI, hardware, emulator, authentication, and publication matrix is intentionally incomplete"]
+runtime_validation_complete = False
+project_publication_ready = False
+if strict and strict_required_blockers:
+    blockers.append("missing checksums under strict policy")
+release_ready = strict_source_release_ready if strict else development_ready
 
 print(json.dumps({
     "platform": sysinfo,
@@ -241,7 +254,9 @@ print(json.dumps({
     "requires_new_login": summ.get("requires_new_login", 0),
     "disabled_commercial": disabled_commercial,
     "checksum_policy": {"mode": "strict-fail" if strict else checksum_policy,
-                        "missing": cs_missing, "strict": strict},
+                        "missing": cs_missing, "strict": strict,
+                        "summary": artifact_counts,
+                        "strict_required_blockers": strict_required_blockers},
     "rust_readiness": rust_readiness,
     "version_drift": versioned,
     "update_checked": doc.get("policy", {}).get("update_checked", 0),
@@ -249,7 +264,14 @@ print(json.dumps({
     "local_artifacts_missing": artifacts,
     "auth_pending": auth_pending,
     "project_publication_readiness": release_projects,
-    "workstation_source_release_readiness": release_ready,
+    "readiness": {
+        "development_ready": development_ready,
+        "strict_source_release_ready": strict_source_release_ready,
+        "runtime_validation_complete": runtime_validation_complete,
+        "project_publication_ready": project_publication_ready,
+    },
+    "runtime_blockers": runtime_blockers,
+    "workstation_source_release_readiness": development_ready,
     "release_ready": release_ready,
     "blockers": blockers,
 }))
@@ -265,7 +287,7 @@ fi
 GIT_DIRTY=0; GIT_DIFF_CLEAN=0
 if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   [[ -z "$(git -C "$ROOT" status --porcelain)" ]] && GIT_DIRTY=1
-  if git -C "$ROOT" diff --check --quiet 2>/dev/null; then GIT_DIFF_CLEAN=1; fi
+  if git -C "$ROOT" diff --check >/dev/null 2>&1; then GIT_DIFF_CLEAN=1; fi
 else
   GIT_DIFF_CLEAN=1
 fi
@@ -304,8 +326,14 @@ comp_ok = int(sys.argv[4]); comp_failed = int(sys.argv[5]); comp_skipped = bool(
 
 def yn(b): return "yes" if b else "no"
 
-print("Release readiness report")
+print("M1 release readiness report")
 print("=" * 52)
+readiness = f["readiness"]
+print("Readiness dimensions")
+print(f"    development_ready           {yn(readiness['development_ready'])}")
+print(f"    strict_source_release_ready {yn(readiness['strict_source_release_ready'])}")
+print(f"    runtime_validation_complete {yn(readiness['runtime_validation_complete'])}")
+print(f"    project_publication_ready   {yn(readiness['project_publication_ready'])}")
 sysinfo = f["platform"]
 print(f"1.  platform                    {sysinfo.get('distribution',sysinfo.get('id','?'))} {sysinfo.get('release','?')} ({sysinfo.get('architecture',sysinfo.get('arch','?'))}) "
       f"status={sysinfo.get('status','?')}")
@@ -318,6 +346,8 @@ print(f"4.  disabled commercial apps    {', '.join(f['disabled_commercial']) if 
 cp = f['checksum_policy']
 print(f"5.  checksum policy             mode={cp['mode']} missing={', '.join(cp['missing']) if cp['missing'] else 'none'}"
       f"{' (add official sha256:hex before a strict release)' if cp['missing'] else ''}")
+print("    checksum classification     " + ", ".join(f"{name}={count}" for name, count in sorted(cp["summary"].items())))
+print("    strict required blockers    " + (", ".join(cp["strict_required_blockers"]) or "none"))
 rust = f["rust_readiness"]
 print(f"    Rust readiness              implementation_ready={yn(rust['implementation_ready'])} development_install_ready={yn(rust['development_install_ready'])} strict_release_ready={yn(rust['strict_release_ready'])}"
       f"{' (BLOCKER under strict policy: official rustup-init SHA-256 missing)' if rust['checksum_missing'] else ''}")
@@ -337,7 +367,7 @@ print(f"    Amiga M1.6 readiness        provenance={yn(retro['amiga']['gcc_prove
 print(f"    C64 M1.6 readiness          fixtures={yn(retro['c64']['build_fixtures'])} VICE={retro['c64']['vice_integration']} monitor={retro['c64']['monitor_support']}")
 print(f"11. login/logout required       {f['requires_new_login']}")
 print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth_pending'] else 'none (informational)'}")
-print(f"    Workstation source readiness {'ready' if f['workstation_source_release_readiness'] else 'blocked'}")
+print(f"    Workstation development readiness {'ready' if f['workstation_source_release_readiness'] else 'blocked'}")
 for project, readiness in sorted(f["project_publication_readiness"].items()):
     targets = ", ".join(f"{name}={status}" for name, status in readiness["targets"].items())
     print(f"    Project {project:<20} {targets}")
@@ -363,11 +393,12 @@ for label, key in (("virtualization", "virtualization"), ("latex", "latex"),
     cfg = m18[key]
     print(f"18. M1.8 {label:<21} implementation={yn(cfg['implementation_ready'])} install={yn(cfg['install_ready'])} strict={yn(cfg['strict_release_ready'])}")
 print("=" * 52)
-print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
+print(f"Selected policy gate ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY
 
-# Gate: exit non-zero when the report is not release-ready. Disabled Aseprite /
-# optional LDtk are intentionally NOT blockers.
+# Gate: development policy checks source/configuration readiness; an explicit
+# strict override checks strict-source readiness. Optional disabled artifacts,
+# authentication, and manual runtime validation are reported but not conflated.
 ready=$(python3 -c "import json,sys; print(json.loads(sys.argv[1])['release_ready'])" "$FACTS" 2>/dev/null || echo false)
 [[ "$ready" == "True" || "$ready" == "true" ]]
 exit $?

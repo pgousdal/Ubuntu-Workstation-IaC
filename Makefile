@@ -11,15 +11,16 @@ CHANNEL ?=
 APPROVE ?= no
 FORMAT ?= spdx-json
 RELEASE_ARGS = --project "$(PROJECT)" $(if $(VERSION),--version "$(VERSION)",)
+PYTEST_CMD = UV_CACHE_DIR="$${TMPDIR:-/tmp}/ubuntu-workstation-uv-cache" UV_TOOL_DIR="$${TMPDIR:-/tmp}/ubuntu-workstation-uv-tools" uvx --from pytest --with pyyaml pytest
 
 COMPOSE_PROFILES := ai databases documentation testing web
 
 # Validate PROFILE against the known sets before dereferencing paths.
 VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
-.PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
+.PHONY: help bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
-        compose-config syntax test integration-test preflight release-readiness bbs-art-check bbs-art-info \
+        compose-config syntax test integration-test preflight m110-audit m110-audit-strict release-readiness bbs-art-check bbs-art-info \
         workstation-backup-plan workstation-backup workstation-backup-verify workstation-restore-plan state-export \
         release-plan release-stage release-validate release-github-plan release-github-validate release-github-publish \
         release-aminet-plan release-aminet-validate release-aminet-publish release-itch-plan release-itch-validate \
@@ -27,6 +28,10 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
 AMIGA_PROJECT ?= examples/amiga/c-hello
 C64_PROJECT ?= examples/c64/cc65-hello
+
+## help: list documented Make targets
+help:
+	@awk '/^## / {line=substr($$0,4); split(line,a,":"); printf "%-30s %s\n", a[1], substr(line,length(a[1])+3)}' $(MAKEFILE_LIST)
 
 ## bootstrap: install minimum host dependencies (prepare only)
 bootstrap:
@@ -51,7 +56,7 @@ check-compose:
 
 ## check: full static validation (tests + syntax + compose + diff)
 check: syntax
-	pytest -q
+	$(PYTEST_CMD) -q
 	@bash -n scripts/*.sh
 	@git diff --check
 	@command -v docker >/dev/null 2>&1 && $(MAKE) check-compose || echo "docker unavailable; skipping compose validation"
@@ -108,7 +113,7 @@ doctor-module:
 
 ## test: run pytest suite only
 test:
-	pytest -q
+	$(PYTEST_CMD) -q
 
 ## quality: broader, non-mutating repository checks when optional CLIs are installed
 quality lint:
@@ -134,11 +139,17 @@ integration-test:
 preflight:
 	./scripts/preflight.sh
 
-## release-readiness: 12-point release readiness report (machine-readable with --json).
-## Exits non-zero when required components are missing or the checksum policy is
-## strict-but-incomplete. Disabled Aseprite and optional LDtk are not gates.
+## release-readiness: separated development, strict-source, runtime, and publication report (--json available)
 release-readiness:
 	./scripts/release-readiness.sh
+
+## m110-audit: deterministic architecture, platform, and external-provenance JSON report
+m110-audit:
+	python3 scripts/m110_audit.py
+
+## m110-audit-strict: report and fail on required strict-source checksum blockers
+m110-audit-strict:
+	python3 scripts/m110_audit.py --strict
 
 amiga-build amiga-test:
 	$(MAKE) -C $(AMIGA_PROJECT) all

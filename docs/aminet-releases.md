@@ -6,6 +6,10 @@ Python `ftplib`, never a command line. The publisher uploads an archive and its
 matching `.readme`, then atomically records success. It has no delete or rename
 operation and tests use a fake FTP object.
 
+The official upload page was rechecked for M1.10 on 2026-08-11. Its web form is
+under maintenance and it directs uploaders to FTP, so the existing `/new`
+workflow remains the authoritative automated target. No real upload was made.
+
 Names are at most 30 characters including suffix and contain only letters,
 digits, dot, underscore, or hyphen. Archive and readme basename/case must match.
 LhA (`.lha`) is preferred; ZIP, self-extracting LhA, ADF, and ADZ are modeled;

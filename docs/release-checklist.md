@@ -1,4 +1,14 @@
-# Release checklist
+# M1 source release checklist
+
+- [ ] Git worktree contains only reviewed source changes; `git diff --check` passes.
+- [ ] `make check`, `make check-compose`, `make preflight`, and both-release `make integration-test` pass.
+- [ ] Every implemented profile/module plan passes; no plan mutates the host.
+- [ ] `make release-readiness` reports each readiness dimension independently.
+- [ ] `make m110-audit-strict` has no required checksum blocker; do not weaken policy.
+- [ ] Acceptance, support, runtime evidence, reproducibility and changelog docs are current.
+- [ ] Secret, proprietary payload, ROM, VM-data, generated-junk, and hidden-publication scans pass.
+- [ ] Hardware/GUI/manual checks are recorded as manual or skipped, never passed by implication.
+- [ ] No tag, GitHub Release, Aminet upload, or itch.io push occurs during this checklist.
 
 Workstation source readiness and project publication readiness are separate.
 For projects: plan, stage, validate, review, authenticate manually, explicitly
@@ -33,9 +43,9 @@ static gates).
 - [ ] `make integration-test` passes (Ubuntu 24.04 and 26.04 containers,
       all managed package availability, identity, all plans, and playbook
       syntax).
-- [ ] `make release-readiness` reports all 12 items and is release-ready
-      (no missing required components; checksum policy satisfied). Item 5 lists
-      which external checksums are still missing — add the official `sha256:hex`
+- [ ] `make release-readiness` reports development, strict-source, runtime and
+      project-publication readiness independently. Its checksum section lists
+      which required external checksums are still missing — add official `sha256:hex`
       values before a strict release.
 - [ ] `make verify` and `make verify-profile PROFILE=<sample>` scope correctly:
       components from unapplied profiles are reported `not_in_scope`, not failed.

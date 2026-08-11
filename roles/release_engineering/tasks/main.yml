@@ -2,12 +2,12 @@
 - name: Validate release-engineering installation policy
   ansible.builtin.assert:
     that:
-      - butler_provenance == 'itch-official-broth-moving-stable'
+      - butler_provenance == 'itch-official-broth-versioned'
       - butler_version_mode in ['present', 'pinned', 'upgrade']
-      - butler_version != 'LATEST' or butler_version_mode == 'present'
-      - butler_version != 'LATEST' or butler_checksum | length == 0
+      - butler_version is match('^[0-9]+\\.[0-9]+\\.[0-9]+$')
+      - butler_url is search('/' + butler_version + '/archive/default$')
       - not (external_checksums_required | bool or checksum_policy == 'strict-fail') or butler_checksum | length > 0
-    fail_msg: "Butler LATEST is a moving official Broth selector and may only use honest present mode."
+    fail_msg: "Butler must use an exact official Broth version archive."
 
 - name: Install generic release archive tooling
   ansible.builtin.include_role:

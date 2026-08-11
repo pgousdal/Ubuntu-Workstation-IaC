@@ -42,6 +42,13 @@ The canonical matrix and application-specific notes are in
 
 ## Profiles
 
+M1.1–M1.9 capabilities are implemented. M1.10 hardening records source,
+strict-checksum, runtime, and publication readiness separately. See the
+[acceptance checklist](docs/milestones/M1-acceptance.md), [support
+matrix](docs/support-matrix.md), and [runtime-validation matrix](docs/runtime-validation.md).
+Required checksum blockers prevent a strict-source-ready claim; GUI, hardware,
+VM boot, legal emulator runtime and real publication remain manual by design.
+
 A **profile is a user workflow**; a **module is a reusable capability**.
 Canonical metadata lives in `config/architecture.yml`, and plans are
 deterministic and non-mutating.
@@ -133,7 +140,8 @@ make doctor            # scripted health check (non-zero on required missing)
 make doctor-json       # deterministic machine-readable JSON health check
 make verify-profile PROFILE=office   # scope verification to a single profile
 make integration-test  # safe Ubuntu 24.04 + 26.04 container checks
-make release-readiness # 12-point release readiness report (--json for machine-readable)
+make release-readiness # separated source/runtime/publication readiness (--json available)
+make m110-audit        # deterministic architecture/platform/provenance evidence
 ```
 
 Recommended phased sequence before applying anything to a real machine:

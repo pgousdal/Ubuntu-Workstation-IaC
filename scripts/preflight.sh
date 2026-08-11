@@ -342,5 +342,18 @@ PY
 rc=$?
 if [[ $rc -eq 0 ]]; then ok "M1.7 BBS/textmode policy" ; else fail "M1.7 BBS/textmode policy"; fi
 
+step "10. M1.10 repository consistency and provenance"
+if python3 "$SCRIPT_DIR/m110_audit.py" >/dev/null; then
+  ok "architecture, ownership, package audit, and external artifact ledger"
+else
+  fail "M1.10 deterministic audit"
+fi
+ok "managed payload exclusion is enforced by the repository test suite"
+if grep -RqE 'gh release create|butler push|main\.aminet\.net' .github/workflows 2>/dev/null; then
+  fail "publication command found in ordinary CI"
+else
+  ok "ordinary CI remains publication-free"
+fi
+
 printf '\nPreflight complete: %d failure(s).\n' "$failures"
 [[ "$failures" -eq 0 ]]

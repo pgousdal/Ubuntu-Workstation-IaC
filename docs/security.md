@@ -1,5 +1,19 @@
 # Security considerations
 
+This is an M1 engineering threat/safety summary, not a formal security
+certification. Supply-chain trust is bounded to Ubuntu archives, official
+upstream channels, exact source commits, typed local artifacts, and the strict
+checksum blockers in `config/external_artifacts.yml`. Privileged package work is
+separated from user-owned runtimes/configuration; Ubuntu's system Python and
+root npm/Cargo/Go environments are not modified.
+
+Doctor/verify/state/publication records exclude credentials and proprietary
+paths. Backup is allowlist-only, rejects unsafe/tampered archives and conflicts,
+and never recurses through the home directory. Release publication is separated
+into stage/validate/plan/explicit approval/publish/record, and ordinary CI has no
+publisher. Platform guards fail closed outside Ubuntu 24.04/26.04 amd64 unless
+an explicit warning-producing override is used.
+
 M1.9 adds explicit target approval, contained staging, traversal/symlink and
 secret filters, checksum verification, and non-secret atomic records.
 

@@ -1,5 +1,12 @@
 # AGENTS.md
 
+- Read `docs/milestones/M1-universal-workstation.md` completely before changing
+  M1 behavior. M1 is scope-frozen: do not begin M2 or add new product areas.
+- Use official channels and never commit secrets, credentials, proprietary
+  payloads, ROMs, SDKs, VM data, copied scene art, or private user state.
+- Report static, container, host, GUI, hardware, authentication and publication
+  validation separately. A skipped/manual runtime check is never a pass.
+
 - M1.9 provisioning, doctor, verify, preflight, ordinary CI, and tests never
   publish. GitHub, Aminet, and itch.io publication is staged, validated,
   explicitly approved, target-specific, non-secret, and recorded locally.

@@ -1,9 +1,11 @@
 # itch.io publishing
 
 Butler is installed user-scoped from itch.io's official automation-friendly
-Broth stable selector. The official `LATEST` selector is mutable, so metadata
-calls it `present` and records the detected version; it is not falsely claimed
-as pinned. Installation uses Ansible `get_url` and never `curl | sh`.
+Broth version archive. M1.10 resolves the official stable selector to the exact
+`15.30.0` archive and records pinned policy plus the detected version. Broth
+does not publish adjacent authoritative SHA-256 metadata, so strict reporting
+keeps that limitation visible. Installation uses Ansible `get_url` and never
+`curl | sh`.
 
 Authentication is manual with `butler login`. The role neither runs login nor
 stores/prints credentials. A configured `user/project` page must already exist.

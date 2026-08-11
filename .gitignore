@@ -11,6 +11,15 @@ __pycache__/
 .venv/
 .ansible/
 *.retry
+dist/
+*.vdi
+*.vmdk
+*.vbox
+*.qcow2
+*.ova
+*.ovf
+publication-records/
+local-artifacts/
 uv.lock
 files/local-apps/*
 !files/local-apps/README.md

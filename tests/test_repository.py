@@ -592,6 +592,7 @@ def test_versioned_routes_are_pinned_and_match():
     expected["syncterm"] = data["bbs_tools"]["syncterm"]["version"]
     expected["netrunner"] = data["bbs_tools"]["netrunner"]["version"].split("-")[0]
     expected["durdraw"] = data["bbs_art_tools"]["durdraw"]["version"]
+    expected["butler"] = data["butler_version"]
     for owner in ("quality", "security-dev"):
         for tool in data["analysis_tools"][owner]["tools"]:
             expected[tool["command"]] = tool["version"]
@@ -810,7 +811,7 @@ def test_readme_has_ci_badge():
 def test_all_text_files_end_with_single_newline():
     bad = []
     for p in ROOT.rglob("*"):
-        if not p.is_file() or ".git" in p.parts or ".pytest_cache" in p.parts or p.suffix in {".pyc", ".pyo", ".retry"}:
+        if not p.is_file() or ".git" in p.parts or ".pytest_cache" in p.parts or ".venv" in p.parts or p.suffix in {".pyc", ".pyo", ".retry"}:
             continue
         try:
             b = p.read_bytes()
