@@ -1,5 +1,7 @@
 # Modules
 
+M1.8 implements `virtualization`, `latex`, and `workstation-backup`; these do not orchestrate VMs, mutate TeX user trees, or perform whole-home backup.
+
 M1.7 adds `bbs-terminal` and `bbs-art`. See [BBS development](bbs-development.md).
 
 M1.6 implements `amiga-dev`, `c64-dev`, and `retro-debugging`; see the focused retro documents for toolchain and readiness contracts.

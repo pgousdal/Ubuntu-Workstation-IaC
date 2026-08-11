@@ -1,5 +1,7 @@
 # Runtime policy
 
+Ubuntu owns TeX Live; M1.8 never uses `tlmgr` against the distro tree. The backup helper adds no Python environment.
+
 Durdraw uses an isolated uv tool directory. Any future PabloDraw build reuses
 the canonical `dotnet` owner and must not install another SDK.
 

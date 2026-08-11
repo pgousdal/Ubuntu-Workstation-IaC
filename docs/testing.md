@@ -1,5 +1,7 @@
 # Testing
 
+M1.8 uses fake homes for security tests, builds only the repository LaTeX fixture, and never boots a VM or loads host kernel modules.
+
 `make bbs-art-check` validates original ANSI/CP437/SAUCE fixtures without GUI,
 network, transfer, or serial access; visual correctness remains manual.
 

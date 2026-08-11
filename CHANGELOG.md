@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — M1.8
+
+- Add safe Ubuntu-archive VirtualBox, curated TeX Live and documentation composition, plus allowlist-only state export, archive verification, and restore planning.
+
 - M1.7: add BBS clients, ANSI/CP437/SAUCE tooling, original fixtures, and the
   `bbs-developer` profile with safe manual/local-artifact fallbacks.
 

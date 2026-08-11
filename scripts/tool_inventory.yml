@@ -188,6 +188,22 @@ tools:
   - {name: mmdc, category: optional, command: "mmdc --version", known_paths: ["$HOME/.local/bin/mmdc", "$HOME/.local/share/mise/shims/mmdc"], profiles: [ai]}
   - {name: pinokio, category: optional, command: "command -v pinokio", profiles: [ai]}
 
+  - {name: virtualbox_installed, category: required, command: "VBoxManage --version", modules: [virtualization]}
+  - {name: VirtualBox, category: required, command: "VirtualBox --help >/dev/null", modules: [virtualization]}
+  - {name: virtualbox_kernel_modules_present, category: optional, command: "test -d /sys/module/vboxdrv", modules: [virtualization], reason: "real-host kernel capability; containers skip it"}
+  - {name: secure_boot_enabled, category: optional, command: "command -v mokutil >/dev/null && mokutil --sb-state | grep -qi enabled", modules: [virtualization], reason: "read-only firmware metadata; missing means disabled or unavailable"}
+  - {name: manual_module_signing_may_be_required, category: optional, command: "test ! -d /sys/module/vboxdrv && command -v mokutil >/dev/null && mokutil --sb-state | grep -qi enabled", modules: [virtualization], reason: "diagnostic warning only; never signs or enrolls keys"}
+  - {name: virtualbox_extension_pack_configured, category: optional, command: "false", modules: [virtualization], reason: "disabled by default; licensed manual opt-in"}
+  - {name: pdflatex, category: required, command: "pdflatex --version", profiles: [documentation], modules: [latex]}
+  - {name: xelatex, category: required, command: "xelatex --version", profiles: [documentation], modules: [latex]}
+  - {name: lualatex, category: required, command: "lualatex --version", profiles: [documentation], modules: [latex]}
+  - {name: latexmk, category: required, command: "latexmk --version", profiles: [documentation], modules: [latex]}
+  - {name: bibtex, category: required, command: "bibtex --version", profiles: [documentation], modules: [latex]}
+  - {name: biber, category: required, command: "biber --version", profiles: [documentation], modules: [latex]}
+  - {name: pandoc, category: required, command: "pandoc --version", profiles: [documentation]}
+  - {name: workstation-backup, category: required, command: "workstation-backup --help", known_paths: ["$HOME/.local/bin/workstation-backup"], modules: [workstation-backup]}
+  - {name: workstation-managed-state, category: optional, command: "test -d \"$HOME/.local/state/ubuntu-workstation-iac\"", modules: [workstation-backup], reason: "state is absent before a profile is applied"}
+
 # Flatpak verification model. Mirrors the enriched *_flatpak_apps entries in
 # group_vars/all.yml (id, name, profile, enabled, required, license_sensitive,
 # fallback). CI asserts this section stays in sync with group_vars. doctor.sh

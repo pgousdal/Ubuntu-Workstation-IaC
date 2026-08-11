@@ -1,5 +1,7 @@
 # Release checklist
 
+M1.8 readiness covers virtualization, LaTeX, workstation backup, and documentation separately. Disabled Extension Pack is normal.
+
 M1.7 gates cover plans, fixtures, pins, capability metadata, and explicit
 checksum/manual blockers. Public BBS connectivity is never required.
 

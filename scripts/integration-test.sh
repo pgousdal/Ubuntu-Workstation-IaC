@@ -49,7 +49,7 @@ docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq python3-venv >/dev/null
+  apt-get install -y -qq python3-venv make >/dev/null
   python3 -m venv /opt/validation
   /opt/validation/bin/pip install -q ansible-core pyyaml
   groupadd -g 2000 testuser
@@ -132,6 +132,30 @@ docker exec "$CONTAINER" bash -lc '
   echo "    C64 C/assembly fixtures OK"
 '
 
+echo ">>> Building the redistributable LaTeX fixture"
+docker exec "$CONTAINER" bash -lc '
+  set -euo pipefail
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get install -y -qq texlive texlive-latex-extra texlive-fonts-recommended texlive-bibtex-extra biber latexmk >/dev/null
+  make -C /repo/examples/latex/basic-document clean all >/dev/null
+  test -s /repo/examples/latex/basic-document/build/document.pdf
+  make -C /repo/examples/latex/basic-document clean >/dev/null
+  echo "    LaTeX/Biber fixture OK"
+'
+
+echo ">>> Exercising backup workflow against a fake home"
+docker exec "$CONTAINER" bash -lc '
+  set -euo pipefail
+  fake=/tmp/m18-home
+  mkdir -p "$fake/.local/state/ubuntu-workstation-iac"
+  printf "schema_version: 2\nprofiles: [documentation]\nmodules: [latex]\n" > "$fake/.local/state/ubuntu-workstation-iac/state.yml"
+  python3 /repo/scripts/workstation_backup.py --home "$fake" plan >/dev/null
+  python3 /repo/scripts/workstation_backup.py --home "$fake" backup --dest /tmp/m18.tar.gz >/dev/null
+  python3 /repo/scripts/workstation_backup.py verify --backup /tmp/m18.tar.gz >/dev/null
+  python3 /repo/scripts/workstation_backup.py --home "$fake" restore-plan --backup /tmp/m18.tar.gz >/dev/null
+  echo "    backup plan/archive/verify/restore-plan OK"
+'
+
 echo ">>> Profile-plan for every selectable profile"
 docker exec "$CONTAINER" bash -lc '
   set -euo pipefail
@@ -163,7 +187,7 @@ docker exec "$CONTAINER" bash -lc '
 '
 
 echo ">>> Module-plan for implemented modules"
-for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering retro-debugging amiga-dev c64-dev; do
+for module in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design debugging profiling quality security-dev reverse-engineering retro-debugging amiga-dev c64-dev virtualization latex workstation-backup; do
   docker exec "$CONTAINER" bash -lc '
     set -euo pipefail
     export PATH="/opt/validation/bin:$PATH:/root/.local/bin:/usr/local/bin"

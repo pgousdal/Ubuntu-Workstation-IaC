@@ -1,5 +1,7 @@
 # Supported platforms
 
+M1.8 uses official Ubuntu archive packages on 24.04 and 26.04 amd64. Oracle repository support is not claimed for Ubuntu 26.04.
+
 M1.7 targets Ubuntu 24.04/26.04 amd64 and labels generic source, uv, and manual
 channels accurately rather than calling them Ubuntu-native.
 

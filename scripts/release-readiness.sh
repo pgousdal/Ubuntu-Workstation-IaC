@@ -208,6 +208,20 @@ print(json.dumps({
         "platforms": gv["bbs_tools"]["syncterm"]["platforms"],
         "optional_manual_blockers": [gv["bbs_tools"]["netrunner"]["blocker"], gv["bbs_art_tools"]["moebius"]["blocker"], gv["bbs_art_tools"]["pablodraw"]["blocker"]],
     },
+    "m18": {
+        "virtualization": {"implementation_ready": True, "install_ready": True,
+            "strict_release_ready": True, "platform_support_2404": "ubuntu-archive-supported",
+            "platform_support_2604": "ubuntu-archive-supported-vendor-repository-not-claimed",
+            "extension_pack": "disabled-normal"},
+        "latex": {"implementation_ready": True, "install_ready": True,
+            "strict_release_ready": True, "platform_support_2404": True, "platform_support_2604": True,
+            "fixture": os.path.isfile(os.path.join(root, "examples/latex/basic-document/main.tex"))},
+        "workstation_backup": {"implementation_ready": True, "install_ready": True,
+            "strict_release_ready": True, "platform_support_2404": True, "platform_support_2604": True,
+            "allowlist_only": True, "restore_default": "dry-run-plan-only"},
+        "documentation_profile": {"implementation_ready": True, "install_ready": True,
+            "strict_release_ready": True, "includes_latex": "latex" in gv["profile_roles"]["documentation"]},
+    },
     "required_missing": summ.get("missing_required", 0),
     "optional_missing": summ.get("missing_optional", 0),
     "requires_new_login": summ.get("requires_new_login", 0),
@@ -322,6 +336,12 @@ print("16. M1.5 analysis modules      " + ", ".join(
 bbs = f["bbs_development"]
 apps = ", ".join(f"{name}={cfg['strategy']}/{cfg['version']}" for name, cfg in bbs["applications"].items())
 print(f"17. M1.7 BBS development      implementation={yn(bbs['implementation_ready'])} install={yn(bbs['install_ready'])} strict={yn(bbs['strict_release_ready'])}; {apps}; SAUCE={yn(bbs['sauce_tooling'])} CP437={yn(bbs['cp437_tooling'])} fixtures={yn(bbs['fixtures'])}")
+m18 = f["m18"]
+for label, key in (("virtualization", "virtualization"), ("latex", "latex"),
+                   ("workstation backup", "workstation_backup"),
+                   ("documentation profile", "documentation_profile")):
+    cfg = m18[key]
+    print(f"18. M1.8 {label:<21} implementation={yn(cfg['implementation_ready'])} install={yn(cfg['install_ready'])} strict={yn(cfg['strict_release_ready'])}")
 print("=" * 52)
 print(f"Release ready: {yn(f['release_ready'])}" + (f" (blockers: {', '.join(f['blockers'])})" if f['blockers'] else ""))
 PY

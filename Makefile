@@ -2,6 +2,9 @@ SHELL := /usr/bin/env bash
 INVENTORY ?= inventory/localhost.yml
 PROFILE ?= base
 MODULE ?= core
+DEST ?=
+BACKUP ?=
+BACKUP_HOME ?= $(HOME)
 
 COMPOSE_PROFILES := ai databases documentation testing web
 
@@ -10,7 +13,8 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 
 .PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
-        compose-config syntax test integration-test preflight release-readiness bbs-art-check bbs-art-info
+        compose-config syntax test integration-test preflight release-readiness bbs-art-check bbs-art-info \
+        workstation-backup-plan workstation-backup workstation-backup-verify workstation-restore-plan state-export
 
 AMIGA_PROJECT ?= examples/amiga/c-hello
 C64_PROJECT ?= examples/c64/cc65-hello
@@ -157,6 +161,24 @@ bbs-art-check:
 bbs-art-info:
 	@python3 scripts/sauce.py info examples/bbs/sauce/metadata-example.ans
 	@python3 scripts/textmode.py ansi-info examples/bbs/ansi/hello-80x25.ans
+
+workstation-backup-plan:
+	python3 scripts/workstation_backup.py --home "$(BACKUP_HOME)" plan
+
+workstation-backup:
+	@test -n "$(DEST)" || { echo "DEST=/explicit/path.tar.gz is required" >&2; exit 2; }
+	python3 scripts/workstation_backup.py --home "$(BACKUP_HOME)" backup --dest "$(DEST)"
+
+workstation-backup-verify:
+	@test -n "$(BACKUP)" || { echo "BACKUP=/path/to/archive.tar.gz is required" >&2; exit 2; }
+	python3 scripts/workstation_backup.py verify --backup "$(BACKUP)"
+
+workstation-restore-plan:
+	@test -n "$(BACKUP)" || { echo "BACKUP=/path/to/archive.tar.gz is required" >&2; exit 2; }
+	python3 scripts/workstation_backup.py --home "$(BACKUP_HOME)" restore-plan --backup "$(BACKUP)"
+
+state-export:
+	python3 scripts/workstation_backup.py --home "$(BACKUP_HOME)" state-export $(if $(DEST),--output "$(DEST)",)
 
 ## compose: start temporary dev services for a compose profile
 compose:

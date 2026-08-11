@@ -1,5 +1,7 @@
 # Profiles and dependency model
 
+The `documentation` profile resolves `identity`, `core`, `latex`, then its existing documentation role, excluding unrelated heavy capabilities.
+
 `bbs-developer` composes developer/debugging, the existing networking workflow,
 `bbs-terminal`, `bbs-art`, and `retro-debugging`; it is distinct from retro profiles.
 

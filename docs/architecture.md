@@ -1,5 +1,7 @@
 # Architecture
 
+M1.8 modules `virtualization`, `latex`, and `workstation-backup` each depend only on `core`. The `documentation` profile adds `latex` and remains identity-first.
+
 M1.7 assigns terminal clients to `bbs-terminal`, art editors/helpers to
 `bbs-art`, and keeps `bbs-developer` as composition only.
 

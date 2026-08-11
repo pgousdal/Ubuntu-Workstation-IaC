@@ -1,0 +1,12 @@
+---
+- name: Install curated LaTeX packages
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ latex_packages }}"
+    pm_optional: "{{ latex_packages_optional }}"
+
+- name: Refuse the intentionally unsupported full TeX Live switch
+  ansible.builtin.assert:
+    that: not (latex_install_full | bool)
+    fail_msg: "latex_install_full is intentionally unsupported in M1.8; use the curated Ubuntu package set."

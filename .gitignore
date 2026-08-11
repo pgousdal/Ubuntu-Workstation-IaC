@@ -3,6 +3,7 @@
 *.zip
 *.tar.gz
 *.tar.xz
+examples/latex/basic-document/build/
 .env
 *.log
 .pytest_cache/

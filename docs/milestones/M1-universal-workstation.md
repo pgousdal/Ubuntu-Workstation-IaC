@@ -2123,6 +2123,8 @@ Moebius, and PabloDraw contracts, isolated Durdraw, and ANSI/CP437/SAUCE tests.
 
 ### M1.8 — Virtualization and documentation
 
+Status: implemented with Ubuntu-archive VirtualBox, curated Ubuntu TeX Live, the composed documentation profile, and allowlist-only local state export with integrity verification and restore planning.
+
 - VirtualBox
 - LaTeX
 - documentation toolchain

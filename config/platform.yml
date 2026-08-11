@@ -38,10 +38,11 @@ package_audit:
        yamllint, ansible-lint, xxd, hexedit, elfutils, patchelf, strace,
        ltrace, apktool, qemu-user, bless, radare2, rizin, binwalk, jadx,
        dex2jar, cc65, 64tass, acme, lha, libsdl2-dev, libsdl2-image-dev,
-       libssh2-1-dev]
+       libssh2-1-dev, texlive, texlive-latex-extra,
+       texlive-fonts-recommended, texlive-bibtex-extra, biber, latexmk]
       # M1.4 audited with apt-cache policy in the release environments above.
       # Qucs-S is absent from the supported archives and remains disabled.
-    multiverse: [vice]
+    multiverse: [vice, virtualbox]
   unavailable: {"24.04": [bless, rizin, jadx, dex2jar], "26.04": [hotspot, bless, rizin, jadx, dex2jar]}
   renamed: {"24.04": {}, "26.04": {}}
 external_apt_audit:
@@ -71,3 +72,9 @@ retro_development_audit:
 bbs_development_audit:
   "24.04": {status: audited, syncterm_channel: official-source-build, gui_channel: optional-manual}
   "26.04": {status: audited, syncterm_channel: official-source-build, gui_channel: optional-manual}
+virtualization_audit:
+  "24.04": {status: supported, channel: ubuntu-official-archive, oracle_repository: not-used}
+  "26.04": {status: supported-archive-package, channel: ubuntu-official-archive, oracle_repository: not-claimed-supported}
+documentation_audit:
+  "24.04": {status: audited, channel: ubuntu-official-archive}
+  "26.04": {status: audited, channel: ubuntu-official-archive}

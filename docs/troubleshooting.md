@@ -1,5 +1,7 @@
 # Troubleshooting
 
+Inspect `VBoxManage --version`, `/sys/module/vboxdrv`, and `mokutil --sb-state` without listing VMs. Backup destinations/conflicts are intentionally refused; TeX remains Ubuntu-owned.
+
 For missing optional M1.7 tools, follow the recorded blocker; never substitute
 an unofficial mirror for an authoritative artifact.
 

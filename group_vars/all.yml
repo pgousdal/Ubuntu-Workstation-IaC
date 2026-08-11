@@ -76,7 +76,7 @@ profile_roles:
   content_creator: [identity, base, video, content_creator]
   retro: [identity, base, retro]
   embedded: [identity, base, mise_runtime, toolchains, embedded]
-  documentation: [identity, base, documentation]
+  documentation: [identity, base, latex, documentation]
   networking: [identity, base, networking]
   docker: [identity, base, docker]
   office: [identity, base, office]
@@ -719,6 +719,32 @@ documentation_packages:
   - graphviz
   - plantuml
   - doxygen
+
+# M1.8: curated distro-owned documentation and virtualization capabilities.
+latex_install_full: false
+latex_packages:
+  - texlive
+  - texlive-latex-extra
+  - texlive-fonts-recommended
+  - texlive-bibtex-extra
+  - biber
+  - latexmk
+latex_packages_optional: []
+
+virtualbox_install: true
+virtualbox_channel: ubuntu
+virtualbox_packages: [virtualbox]
+virtualbox_packages_optional: []
+virtualbox_add_user_to_group: true
+virtualbox_extension_pack_enabled: false
+virtualbox_extension_pack_version: ""
+virtualbox_extension_pack_checksum: ""
+virtualbox_platform_policy:
+  "24.04": {channel: ubuntu-official-archive, vendor_repository: unsupported-not-used, status: supported}
+  "26.04": {channel: ubuntu-official-archive, vendor_repository: not-claimed, status: supported-archive-package}
+
+workstation_backup_schema_version: 1
+workstation_backup_state_root: "{{ profile_state_dir }}"
 
 networking_packages:
   - wireshark

@@ -118,14 +118,14 @@ rm -rf "$tmp_state_dir"
 
 # --- 6. plan samples --------------------------------------------------------
 step "6. profile/module plan samples"
-for p in base developer ai office; do
+for p in base developer ai office documentation; do
   if ansible-playbook -i inventory/localhost.yml playbooks/profile_plan.yml -e "selected_profile=$p" >/dev/null 2>&1; then
     ok "PROFILE=$p resolves"
   else
     fail "PROFILE=$p failed to resolve"
   fi
 done
-for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design; do
+for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design virtualization latex workstation-backup; do
   if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
     ok "MODULE=$m resolves"
   else

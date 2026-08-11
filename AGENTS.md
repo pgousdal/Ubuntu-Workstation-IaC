@@ -1,5 +1,7 @@
 # AGENTS.md
 
+- M1.8 virtualization never inventories or mutates VMs and never weakens Secure Boot or accepts Extension Pack licensing. Backup is allowlist-only, local, conflict-safe, and excludes secrets, VM data, and proprietary artifacts.
+
 - M1.7 BBS provisioning never connects to BBS hosts, accesses serial devices,
   imports phonebooks, launches GUIs, or installs a BBS server. Unverifiable
   Linux releases remain disabled manual/local-artifact contracts.

@@ -1,0 +1,27 @@
+---
+- name: Validate VirtualBox safety policy
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.architecture == 'x86_64' or allow_unsupported_arch | bool
+      - virtualbox_channel == 'ubuntu'
+      - not (virtualbox_extension_pack_enabled | bool)
+    fail_msg: "M1.8 supports Ubuntu-archive VirtualBox on amd64; Extension Pack installation is a manual licensed workflow."
+
+- name: Install VirtualBox from the Ubuntu archive
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ virtualbox_packages if virtualbox_install | bool else [] }}"
+    pm_optional: "{{ virtualbox_packages_optional }}"
+
+- name: Add only the workstation user to vboxusers
+  ansible.builtin.user:
+    name: "{{ workstation_user }}"
+    groups: vboxusers
+    append: true
+  when: virtualbox_install | bool and virtualbox_add_user_to_group | bool
+
+- name: Report session refresh requirement
+  ansible.builtin.debug:
+    msg: "VirtualBox group membership may require logout/login; no VM, disk, network, media, snapshot, or firmware state was inspected or changed."
+  when: virtualbox_add_user_to_group | bool

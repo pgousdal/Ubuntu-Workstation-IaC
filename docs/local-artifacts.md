@@ -1,5 +1,7 @@
 # Local artifacts
 
+State exports never copy local-artifact payloads such as NDK, ROM, Workbench, proprietary SDK, or BBS archives.
+
 M1.7 NetRunner and Moebius contracts require an authoritative user-supplied
 file and explicit SHA-256 before any mutation.
 

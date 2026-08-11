@@ -1,0 +1,12 @@
+---
+- name: Install repository-owned backup helper
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/workstation_backup.py"
+    dest: "{{ local_bin }}/workstation-backup"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+
+- name: Explain the non-mutating provisioning boundary
+  ansible.builtin.debug:
+    msg: "Backup tooling installed; provisioning does not create an export or restore files."
