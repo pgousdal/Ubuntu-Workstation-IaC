@@ -5,6 +5,12 @@ MODULE ?= core
 DEST ?=
 BACKUP ?=
 BACKUP_HOME ?= $(HOME)
+PROJECT ?= generic
+VERSION ?=
+CHANNEL ?=
+APPROVE ?= no
+FORMAT ?= spdx-json
+RELEASE_ARGS = --project "$(PROJECT)" $(if $(VERSION),--version "$(VERSION)",)
 
 COMPOSE_PROFILES := ai databases documentation testing web
 
@@ -14,7 +20,10 @@ VALID_PROFILE := $(filter $(PROFILE),$(COMPOSE_PROFILES))
 .PHONY: bootstrap check check-compose apply dry-run verify verify-profile verify-module doctor doctor-json lint quality security-check \
         profile profile-plan module module-plan compose compose-down compose-reset compose-logs \
         compose-config syntax test integration-test preflight release-readiness bbs-art-check bbs-art-info \
-        workstation-backup-plan workstation-backup workstation-backup-verify workstation-restore-plan state-export
+        workstation-backup-plan workstation-backup workstation-backup-verify workstation-restore-plan state-export \
+        release-plan release-stage release-validate release-github-plan release-github-validate release-github-publish \
+        release-aminet-plan release-aminet-validate release-aminet-publish release-itch-plan release-itch-validate \
+        release-itch-publish release-itch-publish-all release-records release-sbom
 
 AMIGA_PROJECT ?= examples/amiga/c-hello
 C64_PROJECT ?= examples/c64/cc65-hello
@@ -179,6 +188,56 @@ workstation-restore-plan:
 
 state-export:
 	python3 scripts/workstation_backup.py --home "$(BACKUP_HOME)" state-export $(if $(DEST),--output "$(DEST)",)
+
+release-plan:
+	python3 scripts/release.py $(RELEASE_ARGS) plan
+
+release-stage:
+	python3 scripts/release.py $(RELEASE_ARGS) stage
+
+release-validate:
+	python3 scripts/release.py $(RELEASE_ARGS) validate
+
+release-github-plan:
+	python3 scripts/release.py $(RELEASE_ARGS) plan --target github
+
+release-github-validate:
+	python3 scripts/release.py $(RELEASE_ARGS) validate --target github
+
+release-github-publish:
+	python3 scripts/release.py $(RELEASE_ARGS) publish --target github --approve "$(APPROVE)"
+
+release-aminet-plan:
+	python3 scripts/release.py $(RELEASE_ARGS) plan --target aminet
+
+release-aminet-validate:
+	python3 scripts/release.py $(RELEASE_ARGS) validate --target aminet
+
+release-aminet-publish:
+	python3 scripts/release.py $(RELEASE_ARGS) publish --target aminet --approve "$(APPROVE)"
+
+release-itch-plan:
+	python3 scripts/release.py $(RELEASE_ARGS) plan --target itchio
+
+release-itch-validate:
+	python3 scripts/release.py $(RELEASE_ARGS) validate --target itchio
+
+release-itch-publish:
+	@test -n "$(CHANNEL)" || { echo "CHANNEL is required" >&2; exit 2; }
+	python3 scripts/release.py $(RELEASE_ARGS) publish --target itchio --channel "$(CHANNEL)" --approve "$(APPROVE)"
+
+release-itch-publish-all:
+	@test "$(APPROVE)" = yes || { echo "APPROVE=yes is required" >&2; exit 2; }
+	@python3 scripts/release.py $(RELEASE_ARGS) plan --target itchio
+	@for channel in $$(python3 -c 'import json; d=json.load(open("config/release_projects.yml")); p=next(x for x in d["release_projects"] if x["id"]=="$(PROJECT)"); print(" ".join(sorted(p["targets"]["itchio"]["channels"])))'); do \
+	  python3 scripts/release.py $(RELEASE_ARGS) publish --target itchio --channel "$$channel" --approve yes || exit $$?; \
+	done
+
+release-records:
+	python3 scripts/release.py $(RELEASE_ARGS) records
+
+release-sbom:
+	python3 scripts/release.py $(RELEASE_ARGS) sbom --format "$(FORMAT)"
 
 ## compose: start temporary dev services for a compose profile
 compose:

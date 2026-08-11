@@ -203,6 +203,11 @@ tools:
   - {name: pandoc, category: required, command: "pandoc --version", profiles: [documentation]}
   - {name: workstation-backup, category: required, command: "workstation-backup --help", known_paths: ["$HOME/.local/bin/workstation-backup"], modules: [workstation-backup]}
   - {name: workstation-managed-state, category: optional, command: "test -d \"$HOME/.local/state/ubuntu-workstation-iac\"", modules: [workstation-backup], reason: "state is absent before a profile is applied"}
+  - {name: release-helper, category: required, command: "workstation-release --help", known_paths: ["$HOME/.local/bin/workstation-release"], modules: [release-engineering]}
+  - {name: aminet-readme, category: required, command: "aminet-readme --help", known_paths: ["$HOME/.local/bin/aminet-readme"], modules: [release-engineering]}
+  - {name: lha-release, category: required, command: "lha 2>&1 | head -n1", modules: [release-engineering]}
+  - {name: butler, category: required, command: "butler version", known_paths: ["$HOME/.local/bin/butler"], modules: [release-engineering], reason: "official Broth stable selector is moving; detected version is reported honestly"}
+  - {name: release-project-config, category: required, command: "python3 scripts/release.py --project generic plan >/dev/null", modules: [release-engineering]}
 
 # Flatpak verification model. Mirrors the enriched *_flatpak_apps entries in
 # group_vars/all.yml (id, name, profile, enabled, required, license_sensitive,

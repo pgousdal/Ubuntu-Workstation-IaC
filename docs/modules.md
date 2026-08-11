@@ -1,5 +1,8 @@
 # Modules
 
+`release-engineering` installs staging/validation helpers, LhA support, and
+Butler. Applying or verifying it never publishes.
+
 M1.8 implements `virtualization`, `latex`, and `workstation-backup`; these do not orchestrate VMs, mutate TeX user trees, or perform whole-home backup.
 
 M1.7 adds `bbs-terminal` and `bbs-art`. See [BBS development](bbs-development.md).

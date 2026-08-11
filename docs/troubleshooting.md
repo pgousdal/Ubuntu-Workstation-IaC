@@ -1,5 +1,8 @@
 # Troubleshooting
 
+`structurally_ready` does not imply publisher authentication. Missing `gh` or
+Butler login is `publish_not_ready`; existing GitHub releases fail safely.
+
 Inspect `VBoxManage --version`, `/sys/module/vboxdrv`, and `mokutil --sb-state` without listing VMs. Backup destinations/conflicts are intentionally refused; TeX remains Ubuntu-owned.
 
 For missing optional M1.7 tools, follow the recorded blocker; never substitute

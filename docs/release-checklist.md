@@ -1,5 +1,9 @@
 # Release checklist
 
+Workstation source readiness and project publication readiness are separate.
+For projects: plan, stage, validate, review, authenticate manually, explicitly
+approve one target, then inspect its local record.
+
 M1.8 readiness covers virtualization, LaTeX, workstation backup, and documentation separately. Disabled Extension Pack is normal.
 
 M1.7 gates cover plans, fixtures, pins, capability metadata, and explicit

@@ -172,6 +172,11 @@ modules:
     modules: [core]
     roles: [workstation_backup]
     description: Allowlist-only repository-managed state export and restore planning
+  release-engineering:
+    status: implemented
+    modules: [core]
+    roles: [release_engineering]
+    description: Controlled local staging and explicit GitHub, Aminet, and itch.io publication
 
 # Component ownership is extended in scripts/tool_inventory.yml. Later slices
 # add package/artifact ownership here only when a new ownership class is needed.

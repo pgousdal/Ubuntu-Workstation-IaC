@@ -1,5 +1,8 @@
 # Testing
 
+M1.9 builds an original local LhA fixture and mocks GitHub, FTP, and Butler
+boundaries. Tests never contact or mutate publishing services.
+
 M1.8 uses fake homes for security tests, builds only the repository LaTeX fixture, and never boots a VM or loads host kernel modules.
 
 `make bbs-art-check` validates original ANSI/CP437/SAUCE fixtures without GUI,

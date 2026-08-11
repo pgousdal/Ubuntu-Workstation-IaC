@@ -1,5 +1,8 @@
 # Architecture
 
+M1.9 models `release-engineering -> core`; publishing targets are project data,
+not dependencies. Amiga, Docker, Syft, and Cosign ownership remains separate.
+
 M1.8 modules `virtualization`, `latex`, and `workstation-backup` each depend only on `core`. The `documentation` profile adds `latex` and remains identity-first.
 
 M1.7 assigns terminal clients to `bbs-terminal`, art editors/helpers to

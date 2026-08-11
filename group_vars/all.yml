@@ -746,6 +746,19 @@ virtualbox_platform_policy:
 workstation_backup_schema_version: 1
 workstation_backup_state_root: "{{ profile_state_dir }}"
 
+# M1.9 release engineering. Butler's official Broth LATEST selector is moving;
+# it is intentionally recorded as present-mode provenance rather than pinned.
+release_engineering_packages: [lha]
+release_engineering_packages_optional: []
+butler_install: true
+butler_update: false
+butler_version: "LATEST"
+butler_version_mode: present
+butler_provenance: itch-official-broth-moving-stable
+butler_url: "https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default"
+butler_checksum: ""
+release_projects_config: "{{ playbook_dir }}/../config/release_projects.yml"
+
 networking_packages:
   - wireshark
   - nmap

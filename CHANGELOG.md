@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — M1.9
+
+- Add canonical versions, contained staging, manifests/checksums, explicit
+  GitHub/Aminet/itch.io publication, and non-secret local records.
+
 ## Unreleased — M1.8
 
 - Add safe Ubuntu-archive VirtualBox, curated TeX Live and documentation composition, plus allowlist-only state export, archive verification, and restore planning.

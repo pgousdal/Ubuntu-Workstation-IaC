@@ -1,0 +1,1 @@
+example generic release artifact

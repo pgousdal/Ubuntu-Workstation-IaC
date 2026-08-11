@@ -1,5 +1,8 @@
 # Security considerations
 
+M1.9 adds explicit target approval, contained staging, traversal/symlink and
+secret filters, checksum verification, and non-secret atomic records.
+
 M1.8 never weakens Secure Boot, accepts Oracle licensing, inventories VMs, recursively archives a home, follows backup symlinks, overwrites exports, or restores over conflicts.
 
 M1.7 checks never contact BBS hosts, import phonebooks, access serial devices,

@@ -1,5 +1,8 @@
 # External tools and version policy
 
+Butler uses official Broth's moving stable `LATEST` selector in honest
+`present` mode; the detected version is recorded and updates are explicit.
+
 M1.8 adds no external download by default. Oracle Extension Pack stays disabled/manual and no URL, checksum, or license acceptance is guessed.
 
 SyncTERM uses official versioned source; NetRunner/Moebius use disabled typed

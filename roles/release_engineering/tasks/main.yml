@@ -1,0 +1,92 @@
+---
+- name: Validate release-engineering installation policy
+  ansible.builtin.assert:
+    that:
+      - butler_provenance == 'itch-official-broth-moving-stable'
+      - butler_version_mode in ['present', 'pinned', 'upgrade']
+      - butler_version != 'LATEST' or butler_version_mode == 'present'
+      - butler_version != 'LATEST' or butler_checksum | length == 0
+      - not (external_checksums_required | bool or checksum_policy == 'strict-fail') or butler_checksum | length > 0
+    fail_msg: "Butler LATEST is a moving official Broth selector and may only use honest present mode."
+
+- name: Install generic release archive tooling
+  ansible.builtin.include_role:
+    name: apt_mgmt
+  vars:
+    pm_required: "{{ release_engineering_packages }}"
+    pm_optional: "{{ release_engineering_packages_optional }}"
+
+- name: Check existing Butler
+  ansible.builtin.command:
+    argv: ["{{ local_bin }}/butler", version]
+  become: true
+  become_user: "{{ workstation_user }}"
+  environment:
+    HOME: "{{ workstation_home }}"
+  changed_when: false
+  failed_when: false
+  register: release_butler_existing
+
+- name: Ensure Butler installation and cache directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  when: butler_install | bool
+  loop:
+    - "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/butler"
+    - "{{ workstation_home }}/.cache/devstation/release-engineering"
+
+- name: Download Butler from official Broth distribution
+  ansible.builtin.get_url:
+    url: "{{ butler_url }}"
+    dest: "{{ workstation_home }}/.cache/devstation/release-engineering/butler.zip"
+    checksum: "{{ ('sha256:' + butler_checksum) if butler_checksum | length > 0 else omit }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0644"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when:
+    - butler_install | bool
+    - release_butler_existing.rc != 0 or butler_update | bool
+
+- name: Extract official Butler bundle
+  ansible.builtin.unarchive:
+    src: "{{ workstation_home }}/.cache/devstation/release-engineering/butler.zip"
+    dest: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/butler"
+    remote_src: true
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  become: true
+  become_user: "{{ workstation_user }}"
+  when:
+    - butler_install | bool
+    - release_butler_existing.rc != 0 or butler_update | bool
+
+- name: Link Butler into the user path
+  ansible.builtin.file:
+    src: "{{ workstation_home }}/.local/share/ubuntu-workstation-iac/butler/butler"
+    dest: "{{ local_bin }}/butler"
+    state: link
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+  when: butler_install | bool
+
+- name: Install release helpers
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../scripts/{{ item.source }}"
+    dest: "{{ local_bin }}/{{ item.dest }}"
+    owner: "{{ workstation_user }}"
+    group: "{{ workstation_user }}"
+    mode: "0755"
+  loop:
+    - {source: release.py, dest: workstation-release}
+    - {source: aminet.py, dest: aminet-readme}
+    - {source: aminet.py, dest: aminet.py}
+
+- name: Explain publication safety boundary
+  ansible.builtin.debug:
+    msg: "Release tooling installed. Provisioning never stages, authenticates, signs, or publishes."

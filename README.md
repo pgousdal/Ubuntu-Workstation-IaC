@@ -1,5 +1,8 @@
 # Ubuntu Workstation IaC
 
+M1.9 adds the reusable `release-engineering` module for safe GitHub Releases,
+Aminet, and itch.io workflows. See [release engineering](docs/release-engineering.md).
+
 M1.8 adds reusable `virtualization`, `latex`, and `workstation-backup` modules. See [virtualization](docs/virtualization.md), [LaTeX](docs/latex.md), and [workstation backup](docs/workstation-backup.md). The backup feature exports repository-managed state only.
 
 M1.7 provides `bbs-terminal`, `bbs-art`, and `bbs-developer` workflows for BBS

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "release_projects": [
+    {
+      "id": "generic", "enabled": true,
+      "version": {"source": "file", "path": "examples/release/generic/VERSION"},
+      "source_root": "examples/release/generic/build", "staging_root": "dist/releases",
+      "targets": {
+        "github": {"enabled": true, "repository": "example/example-tool", "tag_prefix": "v", "create_tag": false, "draft": true, "prerelease": false, "notes_file": "examples/release/generic/RELEASE.md", "assets": ["examples/release/generic/build/example-tool.txt"]},
+        "aminet": {"enabled": false}, "itchio": {"enabled": false}
+      }
+    },
+    {
+      "id": "amiga", "enabled": true,
+      "version": {"source": "file", "path": "examples/release/amiga/VERSION"},
+      "source_root": "examples/release/amiga/src", "staging_root": "dist/releases",
+      "targets": {
+        "github": {"enabled": true, "repository": "example/example-amiga", "tag_prefix": "v", "create_tag": false, "draft": true, "prerelease": false, "notes_file": "examples/release/amiga/RELEASE.md", "assets": ["examples/release/amiga/build/example.lha"]},
+        "aminet": {"enabled": true, "uploader": "uploader@example.invalid", "type": "game/misc", "architecture": "m68k-amigaos", "mode": "new upload", "assets": ["examples/release/amiga/build/example.lha", "examples/release/amiga/example.readme"]},
+        "itchio": {"enabled": false}
+      }
+    },
+    {
+      "id": "game", "enabled": true,
+      "version": {"source": "file", "path": "examples/release/game/VERSION"},
+      "source_root": "examples/release/game/build", "staging_root": "dist/releases",
+      "targets": {
+        "github": {"enabled": true, "repository": "example/example-game", "tag_prefix": "v", "create_tag": false, "draft": true, "prerelease": false, "notes_file": "examples/release/game/RELEASE.md", "assets": ["examples/release/game/build/linux/game.txt"]},
+        "aminet": {"enabled": false},
+        "itchio": {"enabled": true, "target": "example/example-game", "project_page_exists": true, "channels": {"html5": {"source": "examples/release/game/build/html5", "entrypoint": "index.html", "html5": true}, "linux-amd64": {"source": "examples/release/game/build/linux", "entrypoint": "game.txt", "html5": false}}}
+      }
+    }
+  ]
+}

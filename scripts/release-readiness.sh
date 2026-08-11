@@ -123,6 +123,20 @@ if not os.path.isdir(os.path.expanduser("~/.claude")) and not os.path.isdir(
 if not os.path.exists(os.path.expanduser("~/.codex/auth.json")):
     auth_pending.append("codex")
 
+release_config_path = os.path.join(root, "config/release_projects.yml")
+try:
+    release_config = json.load(open(release_config_path))
+    release_projects = {
+        project["id"]: {
+            "structurally_ready": bool(project.get("enabled") and project.get("targets")),
+            "targets": {name: ("authentication_required" if name in ("github", "itchio") else "structurally_ready")
+                        for name, cfg in sorted(project.get("targets", {}).items()) if cfg.get("enabled")},
+        }
+        for project in release_config.get("release_projects", []) if project.get("enabled")
+    }
+except (OSError, ValueError, KeyError):
+    release_projects = {}
+
 release_ready = True
 blockers = []
 support_matrix = {}
@@ -234,6 +248,8 @@ print(json.dumps({
     "ci": ci,
     "local_artifacts_missing": artifacts,
     "auth_pending": auth_pending,
+    "project_publication_readiness": release_projects,
+    "workstation_source_release_readiness": release_ready,
     "release_ready": release_ready,
     "blockers": blockers,
 }))
@@ -321,6 +337,10 @@ print(f"    Amiga M1.6 readiness        provenance={yn(retro['amiga']['gcc_prove
 print(f"    C64 M1.6 readiness          fixtures={yn(retro['c64']['build_fixtures'])} VICE={retro['c64']['vice_integration']} monitor={retro['c64']['monitor_support']}")
 print(f"11. login/logout required       {f['requires_new_login']}")
 print(f"12. auth pending                {', '.join(f['auth_pending']) if f['auth_pending'] else 'none (informational)'}")
+print(f"    Workstation source readiness {'ready' if f['workstation_source_release_readiness'] else 'blocked'}")
+for project, readiness in sorted(f["project_publication_readiness"].items()):
+    targets = ", ".join(f"{name}={status}" for name, status in readiness["targets"].items())
+    print(f"    Project {project:<20} {targets}")
 print("13. language modules            " + ", ".join(
       f"{name}={cfg['manager']}/{cfg['version']} 24.04={cfg['platforms']['24.04']} 26.04={cfg['platforms']['26.04']} smoke={'yes' if cfg['smoke_fixture'] else 'no'}"
       for name, cfg in sorted(f["language_modules"].items())))

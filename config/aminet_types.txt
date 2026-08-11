@@ -1,0 +1,5 @@
+# Repository-maintained Aminet categories used by safe examples/projects.
+# Add a category only after checking the official Aminet tree.
+game/misc
+dev/misc
+util/misc

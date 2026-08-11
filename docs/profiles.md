@@ -1,5 +1,8 @@
 # Profiles and dependency model
 
+Release engineering is an explicitly selected reusable module and is not
+silently added to a workflow profile.
+
 The `documentation` profile resolves `identity`, `core`, `latex`, then its existing documentation role, excluding unrelated heavy capabilities.
 
 `bbs-developer` composes developer/debugging, the existing networking workflow,

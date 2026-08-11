@@ -125,13 +125,28 @@ for p in base developer ai office documentation; do
     fail "PROFILE=$p failed to resolve"
   fi
 done
-for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design virtualization latex workstation-backup; do
+for m in core mise-runtime toolchains rust go java dotnet docker-runtime android kubernetes iac devcontainers cad electronics fpga rf-design virtualization latex workstation-backup release-engineering; do
   if ansible-playbook -i inventory/localhost.yml playbooks/module_plan.yml -e "selected_module=$m" >/dev/null 2>&1; then
     ok "MODULE=$m resolves"
   else
     fail "MODULE=$m failed to resolve"
   fi
 done
+
+step "9. M1.9 release-engineering safety"
+if python3 scripts/release.py --project generic plan >/dev/null &&
+   python3 scripts/release.py --project amiga plan >/dev/null &&
+   python3 scripts/release.py --project game plan >/dev/null &&
+   python3 scripts/aminet.py validate examples/release/amiga/example.readme >/dev/null; then
+  ok "release schemas, canonical versions, target plans, and Aminet metadata"
+else
+  fail "release-engineering structural validation"
+fi
+if ! grep -RqE 'release-(github|aminet|itch)-publish|gh release create|butler push|main\.aminet\.net' .github/workflows 2>/dev/null; then
+  ok "ordinary CI has no publication command"
+else
+  fail "publication command found in ordinary CI"
+fi
 
 # --- 7. Compose config ------------------------------------------------------
 step "7. Docker Compose config (when Docker present)"

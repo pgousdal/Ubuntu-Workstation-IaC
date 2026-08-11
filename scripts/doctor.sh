@@ -480,6 +480,13 @@ if command -v gh >/dev/null 2>&1; then
     printf '%-22s auth_missing (run: gh auth login)\n' "gh-auth"
   fi
 fi
+if command -v butler >/dev/null 2>&1; then
+  if butler status >/dev/null 2>&1; then
+    printf '%-22s ready (butler; identity hidden)\n' "butler-auth"
+  else
+    printf '%-22s auth_required (run manually: butler login)\n' "butler-auth"
+  fi
+fi
 if [[ -d "$HOME/.claude" ]] || [[ -d "$HOME/.config/claude-code" ]]; then
   printf '%-22s configured (claude-auth)\n' "claude-auth"
 else

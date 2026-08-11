@@ -2132,6 +2132,11 @@ Status: implemented with Ubuntu-archive VirtualBox, curated Ubuntu TeX Live, the
 
 ### M1.9 — Release engineering
 
+Status: implemented with a generic core-dependent module, canonical versions,
+contained staging, manifests/checksums, and explicit target-specific GitHub,
+Aminet, and itch.io publication. Provisioning and all quality gates remain
+publication-free.
+
 - packaging framework
 - GitHub release support
 - AppImage/Flatpak/OCI guidance

@@ -1,0 +1,9 @@
+Short: Small original release-engineering fixture
+Uploader: Example Uploader <uploader@example.invalid>
+Author: Example Author
+Type: game/misc
+Version: 1.2.0
+Architecture: m68k-amigaos
+
+This archive contains a tiny, original text fixture. It contains no ROM,
+Workbench, SDK, NDK, or other proprietary material.

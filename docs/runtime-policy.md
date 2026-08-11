@@ -1,5 +1,8 @@
 # Runtime policy
 
+The dependency-light release helpers use only Python's standard library and do
+not install into or modify Ubuntu's system Python.
+
 Ubuntu owns TeX Live; M1.8 never uses `tlmgr` against the distro tree. The backup helper adds no Python environment.
 
 Durdraw uses an isolated uv tool directory. Any future PabloDraw build reuses

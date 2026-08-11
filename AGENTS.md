@@ -1,5 +1,9 @@
 # AGENTS.md
 
+- M1.9 provisioning, doctor, verify, preflight, ordinary CI, and tests never
+  publish. GitHub, Aminet, and itch.io publication is staged, validated,
+  explicitly approved, target-specific, non-secret, and recorded locally.
+
 - M1.8 virtualization never inventories or mutates VMs and never weakens Secure Boot or accepts Extension Pack licensing. Backup is allowlist-only, local, conflict-safe, and excludes secrets, VM data, and proprietary artifacts.
 
 - M1.7 BBS provisioning never connects to BBS hosts, accesses serial devices,
